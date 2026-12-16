@@ -2,9 +2,9 @@
 
 Yerel ağ odaklı, hafif web dosya gezgini. Tek binary (`pwfe`) ve tek user-level systemd servisi (`pwfe.service`) olarak çalışır.
 
-## v1.0.1 modeli
+## v1.0.0 modeli
 
-- **Sürümleme:** SemVer (`1.0.1`).
+- **Sürümleme:** SemVer (`1.0.0`).
 - **Güncelleme kaynağı:** GitHub Releases (`kinderlinux/PWFE`).
 - **Tek servis:** `pwfe.service` (user systemd); ayrı updater servisi/binary yok.
 - **Güncelleme yetkisizdir:** `/api/update/apply` kimlik doğrulaması gerektirmez. Servise erişebilen herkes güncellemeyi başlatabilir; bu nedenle PWFE'yi güvenilir bir ağda veya TLS reverse proxy arkasında çalıştırın.
@@ -58,7 +58,7 @@ Betik servisi durdurur/devre dışı bırakır, binary dizinini ve config dizini
 | Method | Path | Açıklama |
 |---|---|---|
 | `GET` | `/health` | Sağlık kontrolü |
-| `GET` | `/api/version` | Mevcut SemVer sürümü (`{"version":"1.0.1"}`) |
+| `GET` | `/api/version` | Mevcut SemVer sürümü (`{"version":"1.0.0"}`) |
 | `GET` | `/api/update/check` | GitHub Releases'tan son sürümü kontrol eder |
 | `POST` | `/api/update/apply` | Güncellemeyi başlatır — **kimlik doğrulaması yok** |
 | `GET` | `/api/update/status` | Güncelleme durumu |
