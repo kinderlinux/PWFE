@@ -84,6 +84,32 @@ if [[ $DO_LINGER -eq 1 && ${EUID:-$(id -u)} -ne 0 ]]; then
   die "--linger root gerektirir: sudo ./install.sh --user-target $TARGET_USER --linger"
 fi
 
+# Linger sorusu: sadece root/sudo çalıştırmada sorulur; varsayılan hayır; otomatik yes yok.
+if [[ $DO_LINGER -eq 0 && ${EUID:-$(id -u)} -eq 0 ]]; then
+  echo
+  info "Ek ayar (isteğe bağlı): loginctl enable-linger"
+  echo "  Ne yapar: Bu kullanıcı için systemd user servislerinin oturum açılmadan"
+  echo "            (bilgisayar açıldıktan sonra, giriş yapmasan bile) çalışmasına izin verir."
+  echo "  Ne yapmaz: Programı veya sistemi değiştirmez; sadece kullanıcı servisi oturum"
+  echo "             açılışı olmadan da başlayabilir."
+  echo "  Varsayılan: hayır"
+  ans=""
+  if [[ -r /dev/tty ]]; then
+    printf "  loginctl enable-linger %s uygulansın mı? [e/H]: " "$TARGET_USER"
+    read -r ans </dev/tty || true
+  elif [[ -t 0 ]]; then
+    printf "  loginctl enable-linger %s uygulansın mı? [e/H]: " "$TARGET_USER"
+    read -r ans || true
+  else
+    info "Etkileşimli yanıt alınamadı; linger uygulanmadı (varsayılan: hayır)."
+    ans=""
+  fi
+  case "${ans:-}" in
+    e|E|y|Y|evet|EVET|yes|YES) DO_LINGER=1 ;;
+    *) DO_LINGER=0 ;;
+  esac
+fi
+
 run_as_target() {
   if [[ "${EUID:-$(id -u)}" -eq 0 && "${USER:-root}" != "$TARGET_USER" ]]; then
     runuser -u "$TARGET_USER" -- "$@"

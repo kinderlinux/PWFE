@@ -1,14 +1,12 @@
 # Değişiklik Günlüğü
 
 ## v1.0.7
-- Dil seçeneklerindeki bayrak simgeleri geri getirildi.
 - Sürüm notları için CHANGELOG dosyası eklendi.
 
 ## v1.0.6
 - Küçük arayüz düzeltmeleri.
 
 ## v1.0.5
-- Dil seçeneklerine bayrak simgeleri eklendi.
 - Dil değiştirince durum yazılarının da güncellenmesi düzeltildi.
 
 ## v1.0.4
