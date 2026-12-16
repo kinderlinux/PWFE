@@ -1,102 +1,102 @@
 # Panda Web File Explorer (PWFE)
 
-Hafif, yerel ağ odaklı bir web dosya gezginidir. Go ile yazılır; tek binary (`pwfe`) ve tek user-level systemd servisi olarak çalışır.
+Yerel ağ odaklı, hafif web dosya gezgini. Tek binary (`pwfe`) ve tek user-level systemd servisi (`pwfe.service`) olarak çalışır.
 
-## v1.0.0 modeli
+## v1.0.1 modeli
 
-- **Sürümleme:** SemVer (`1.0.0`).
+- **Sürümleme:** SemVer (`1.0.1`).
 - **Güncelleme kaynağı:** GitHub Releases (`kinderlinux/PWFE`).
-- **Tek servis:** `pwfe.service` (user systemd). Ayrı updater servisi/binary yok.
-- **Güncelleme akışı:** web UI şifre ister -> `/api/update/apply` yeni release'i indirir, SHA256 + Ed25519 imzasını doğrular, binary'yi değiştirir ve servisi restart eder. Önceki sürüm `pwfe.prev` olarak saklanır.
-- **Rollback:** son 1 sürüm yedeği tutulur. Sağlık kontrolü başarısız olursa otomatik rollback denenir. Yedek 5 sağlıklı gün sonra silinebilir.
+- **Tek servis:** `pwfe.service` (user systemd); ayrı updater servisi/binary yok.
+- **Güncelleme yetkisizdir:** `/api/update/apply` kimlik doğrulaması gerektirmez. Servise erişebilen herkes güncellemeyi başlatabilir; bu nedenle PWFE'yi güvenilir bir ağda veya TLS reverse proxy arkasında çalıştırın.
 - **Hedef platform:** Arch Linux (`linux/amd64`).
 
-## Kurulum (Arch Linux, user systemd)
+## Kurulum (tek komut)
 
 ```bash
-git clone https://github.com/kinderlinux/PWFE.git
-cd PWFE
-./install.sh --user
+curl -fsSL https://raw.githubusercontent.com/kinderlinux/PWFE/main/install.sh | bash
 ```
 
-Betik:
+Klona veya Go derleyicisine gerek yoktur. `install.sh` etkileşimli olarak şunları sorar:
 
-- eksik `go/git/curl` varsa root çalıştırıldığında `pacman` ile kurmayı teklif eder,
-- `pwfe` binary'sini derler,
-- varsayılan olarak `~/.local/share/pwfe` altına kurar,
-- config/state'i `~/.config/pwfe` altına koyar (`PWFE_CONFIG`),
-- `~/.config/systemd/user/pwfe.service` kurar,
-- ilk kurulumda güncelleme şifresini sorar,
-- `systemctl --user daemon-reload && enable --now pwfe.service` dener.
+- hedef kullanıcı,
+- binary ve config yolları,
+- dinlenecek port,
+- paylaşılan klasör(ler),
+- root olarak çalıştırıldığında `loginctl enable-linger` (boot sonrası oturumsuz çalışma).
 
-Boot sonrası kullanıcı oturumu olmadan da çalışsın istiyorsanız (root):
+Ardından betik:
 
-```bash
-sudo ./install.sh --user --user-target "$USER" --linger
-# veya ayrı:
-sudo loginctl enable-linger "$USER"
-```
+- imzalı release assetlerini GitHub Releases'tan indirir,
+- SHA256 checksum ve Ed25519 imzasını doğrular,
+- user systemd servisini kurar,
+- `/health` endpoint'i ile sağlık kontrolü yapar.
 
-> `loginctl enable-linger` programa gömülü değildir; install.sh/manuel komut ile yapılır.
-
-Yerel kaynaktan test kurulumu (GitHub'dan klonlamaz):
-
-```bash
-./install.sh --user --source .
-./uninstall.sh
-```
-
-Panel:
+Panel (varsayılan):
 
 ```text
 http://127.0.0.1:7933
 ```
 
-## Güncelleme
+## Kaldırma
 
-- Web arayüzünden **Güncelle** butonu ile.
-- Endpoint'ler: `GET /api/version`, `GET /api/update/check`, `POST /api/update/apply`, `GET /api/update/status`, `GET /health`.
-- `/api/version` SemVer string döner (`{"version":"1.0.0"}`).
-- Release assetleri:
-  - `pwfe-linux-amd64` (binary)
-  - `pwfe-linux-amd64.sha256`
-  - `pwfe-linux-amd64.sig` (binary'nin raw bytes'ı üzerinde Ed25519 imza, **base64**)
-
-İmza doğrulaması için public key binary içine gömülüdür (sabit).
-
-**GitHub secret:** `PWFE_UPDATE_SIGNING_KEY_PEM`, gömülü public key ile eşleşen Ed25519 özel anahtarın PEM değerini içermelidir. Workflow bu anahtarla `pwfe-linux-amd64` dosyasını imzalar ve base64 imzayı `pwfe-linux-amd64.sig` olarak yayınlar. Secret eksikse release imzasız kalır ve istemci güncellemeyi reddeder. Özel anahtar repoya asla konmaz.
-
-## Manuel güncelleme şifresi
+Kurulumun tam tersi, tek komut:
 
 ```bash
-PWFE_CONFIG=~/.config/pwfe/config.json ~/.local/share/pwfe/pwfe --set-update-password 'yeni-sifre'
+curl -fsSL https://raw.githubusercontent.com/kinderlinux/PWFE/main/uninstall.sh | bash
 ```
 
-## Kaldırma
+Binary yerel olarak kurulduysa:
 
 ```bash
 ./uninstall.sh
-# veya: ./install.sh --uninstall
 ```
 
-Servisi durdurur, `~/.local/share/pwfe` ve `~/.config/pwfe` dizinlerini siler.
+Betik servisi durdurur/devre dışı bırakır, binary dizinini ve config dizinini siler; root olarak çalıştırıldığında linger'ı kapatmayı sorar.
+
+## Endpoint'ler
+
+| Method | Path | Açıklama |
+|---|---|---|
+| `GET` | `/health` | Sağlık kontrolü |
+| `GET` | `/api/version` | Mevcut SemVer sürümü (`{"version":"1.0.1"}`) |
+| `GET` | `/api/update/check` | GitHub Releases'tan son sürümü kontrol eder |
+| `POST` | `/api/update/apply` | Güncellemeyi başlatır — **kimlik doğrulaması yok** |
+| `GET` | `/api/update/status` | Güncelleme durumu |
+
+## Güncelleme akışı
+
+Web arayüzündeki **Güncelle** butonu veya `POST /api/update/apply` çağrısı:
+
+1. GitHub Releases'tan binary, `.sha256` ve `.sig` (Ed25519) assetlerini indirir.
+2. SHA256 ve Ed25519 imzasını doğrular; doğrulama başarısızsa güncelleme reddedilir.
+3. Çalışan binary'yi değiştirir, önceki sürümü `pwfe.prev` olarak saklar ve servisi yeniden başlatır.
+4. Sağlık kontrolü başarısız olursa `pwfe.prev` ile otomatik rollback yapılır.
+5. Yedek, 5 sağlıklı gün sonra silinir.
+
+Release assetleri:
+
+- `pwfe-linux-amd64` (binary)
+- `pwfe-linux-amd64.sha256`
+- `pwfe-linux-amd64.sig` (binary'nin ham baytları üzerinde base64 Ed25519 imza)
+
+Doğrulama için public key binary içine gömülüdür (sabit).
 
 ## Dizin düzeni
 
 ```text
 ~/.local/share/pwfe/
-├── pwfe                 # web sunucusu (tek binary)
-├── pwfe.prev             # önceki sürüm (rollback için, geçici)
+├── pwfe
+├── uninstall.sh
 ├── static/index.html
 ├── version.txt
-└── update.log
+└── pwfe.prev             # rollback için geçici yedek
 
 ~/.config/pwfe/
 ├── config.json
-└── update.passwd        # 0600
+└── install.env
 ```
 
-Config:
+Config örneği:
 
 ```json
 {
@@ -105,20 +105,19 @@ Config:
 }
 ```
 
-## Güvenlik notları
+## GitHub Actions imza anahtarı
 
-- Güncelleme şifresi düz HTTP ile gönderilir; PWFE'yi güvenilir ağda çalıştırın veya TLS reverse proxy arkasına koyun.
-- Paylaşılan klasörleri minimum tutun; PWFE dosya erişimi için ayrı auth katmanı içermez.
-- Release imza private key'i repoya konmaz; GitHub secret `PWFE_UPDATE_SIGNING_KEY_PEM` kullanılır.
+Release workflow'unun çalışması için repository secret **`PWFE_UPDATE_SIGNING_KEY_PEM`** zorunludur: gömülü public key ile eşleşen Ed25519 özel anahtarın PEM değeridir. Workflow binary'yi bu anahtarla imzalar ve base64 imzayı `.sig` asseti olarak yayınlar. Secret eksikse release imzasız kalır ve istemci güncellemeyi reddeder. Özel anahtarın değeri repoya veya dokümana asla eklenmez.
 
 ## Sorun giderme
 
 | Sorun | Çözüm |
 |---|---|
-| Servis başlamıyor | `systemctl --user status pwfe.service` ve `journalctl --user -u pwfe -n 80` |
+| Güncelleme başlatılamadı | `journalctl --user -u pwfe -n 80` ve `/api/update/status` kontrol edin |
+| İmza/checksum hatası | Release assetlerinin eksiksiz olduğunu ve `PWFE_UPDATE_SIGNING_KEY_PEM` secret'inin mevcut olduğunu doğrulayın |
+| Servis açılmıyor | `systemctl --user status pwfe.service` ve `journalctl --user -u pwfe -n 80` |
 | Port açık değil | config `port` değerini ve `ss -ltnp | grep 7933` kontrol edin |
-| Güncelleme şifresi yok | `PWFE_CONFIG=~/.config/pwfe/config.json ~/.local/share/pwfe/pwfe --set-update-password 'yeni'` |
-| Boot sonrası açılmadı | `sudo loginctl enable-linger $USER` |
+| Boot sonrası açılmadı | `sudo loginctl enable-linger "$USER"` |
 
 ---
 *KinderLinux tarafından ❤️*

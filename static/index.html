@@ -47,17 +47,6 @@
             line-height: 1.4;
         }
 
-        .update-password {
-            width: 100%;
-            box-sizing: border-box;
-            padding: 8px;
-            border: 1px solid #444;
-            border-radius: 4px;
-            background: #252525;
-            color: #f5f5f5;
-            font-size: 14px;
-        }
-
         .update-actions {
             display: flex;
             justify-content: flex-end;
@@ -391,10 +380,6 @@
                 <button class="close-btn" onclick="closeUpdateModal()">&times;</button>
             </div>
             <p id="updateInfo" class="update-status" data-i18n="updateChecking">Sürüm kontrol ediliyor...</p>
-            <div id="updatePasswordBox" style="display: none;">
-                <label for="updatePassword" data-i18n="updatePasswordLabel" style="font-size: 13px; color: #bdbdbd;">Güncelleme şifresi</label>
-                <input type="password" id="updatePassword" class="update-password" autocomplete="current-password" style="margin-top: 6px;">
-            </div>
             <p id="updateMessage" class="update-status"></p>
             <div class="update-actions">
                 <button class="btn-action" onclick="refreshUpdateInfo()" data-i18n="updateCheck">Kontrol Et</button>
@@ -474,16 +459,11 @@
                 updateLatest: "Son sürüm",
                 updateAvailable: "Yeni sürüm var.",
                 updateUpToDate: "Sistem güncel.",
-                updatePasswordLabel: "Güncelleme şifresi",
                 updateCheck: "Kontrol Et",
                 updateStart: "Güncelle",
                 updateRunning: "Güncelleme çalışıyor...",
                 updateSuccess: "Güncelleme tamamlandı. Sayfa yenileniyor...",
-                updateTimeout: "Güncelleme zaman aşımına uğradı. Günlük: ~/.local/share/pwfe/update.log",
-                updateWrongPassword: "Güncelleme şifresi yanlış.",
-                updateRateLimited: "Çok fazla hatalı deneme. 5 dakika sonra tekrar deneyin.",
-                updateNotConfigured: "Güncelleme şifresi belirlenmemiş. install.sh ile ayarlayın veya pwfe --set-update-password kullanın.",
-                updateEmptyPassword: "Lütfen güncelleme şifresini girin.",
+                updateTimeout: "Güncelleme zaman aşımına uğradı. Günlük: journalctl --user -u pwfe",
                 updateError: "Güncelleme başlatılamadı.",
                 updateCheckFailed: "Sürüm kontrol edilemedi.",
                 updateNotes: "Sürüm notları"
@@ -529,16 +509,11 @@
                 updateLatest: "Latest version",
                 updateAvailable: "A new version is available.",
                 updateUpToDate: "System is up to date.",
-                updatePasswordLabel: "Update password",
                 updateCheck: "Check",
                 updateStart: "Update",
                 updateRunning: "Update in progress...",
                 updateSuccess: "Update completed. Reloading...",
-                updateTimeout: "Update timed out. Log: ~/.local/share/pwfe/update.log",
-                updateWrongPassword: "Update password is incorrect.",
-                updateRateLimited: "Too many failed attempts. Try again in 5 minutes.",
-                updateNotConfigured: "Update password is not configured. Set it via install.sh or pwfe --set-update-password.",
-                updateEmptyPassword: "Please enter the update password.",
+                updateTimeout: "Update timed out. Log: journalctl --user -u pwfe",
                 updateError: "Update could not be started.",
                 updateCheckFailed: "Version check failed.",
                 updateNotes: "Release notes"
@@ -584,16 +559,11 @@
                 updateLatest: "Neueste Version",
                 updateAvailable: "Eine neue Version ist verfügbar.",
                 updateUpToDate: "Das System ist aktuell.",
-                updatePasswordLabel: "Aktualisierungspasswort",
                 updateCheck: "Prüfen",
                 updateStart: "Aktualisieren",
                 updateRunning: "Aktualisierung läuft...",
                 updateSuccess: "Aktualisierung abgeschlossen. Seite wird neu geladen...",
-                updateTimeout: "Zeitüberschreitung bei der Aktualisierung. Protokoll: ~/.local/share/pwfe/update.log",
-                updateWrongPassword: "Das Aktualisierungspasswort ist falsch.",
-                updateRateLimited: "Zu viele Fehlversuche. Versuchen Sie es in 5 Minuten erneut.",
-                updateNotConfigured: "Kein Aktualisierungspasswort konfiguriert. Setzen Sie es über install.sh oder pwfe --set-update-password.",
-                updateEmptyPassword: "Bitte geben Sie das Aktualisierungspasswort ein.",
+                updateTimeout: "Zeitüberschreitung bei der Aktualisierung. Protokoll: journalctl --user -u pwfe",
                 updateError: "Aktualisierung konnte nicht gestartet werden.",
                 updateCheckFailed: "Versionsprüfung fehlgeschlagen.",
                 updateNotes: "Versionshinweise"
@@ -958,7 +928,6 @@
 
         function openUpdateModal() {
             document.getElementById('updateModal').style.display = 'flex';
-            document.getElementById('updatePassword').value = '';
             document.getElementById('updateMessage').textContent = '';
             refreshUpdateInfo();
         }
@@ -971,12 +940,10 @@
             const t = translations[currentLang];
             const info = document.getElementById('updateInfo');
             const message = document.getElementById('updateMessage');
-            const passwordBox = document.getElementById('updatePasswordBox');
             const applyBtn = document.getElementById('updateApplyBtn');
 
             info.textContent = t.updateChecking;
             message.textContent = '';
-            passwordBox.style.display = 'none';
             applyBtn.style.display = 'none';
             applyBtn.disabled = false;
             await loadVersion();
@@ -1000,7 +967,6 @@
                     }
                     message.textContent = msg;
                     message.style.whiteSpace = 'pre-wrap';
-                    passwordBox.style.display = 'block';
                     applyBtn.style.display = 'inline-block';
                 } else {
                     message.textContent = t.updateUpToDate;
@@ -1015,16 +981,8 @@
 
         async function applyUpdate() {
             const t = translations[currentLang];
-            const passwordInput = document.getElementById('updatePassword');
             const message = document.getElementById('updateMessage');
             const applyBtn = document.getElementById('updateApplyBtn');
-            const password = passwordInput.value;
-
-            if (!password) {
-                message.textContent = t.updateEmptyPassword;
-                passwordInput.focus();
-                return;
-            }
 
             const currentLabel = document.getElementById('versionLabel').textContent || '';
             const oldVersion = currentLabel.replace(/^v/, '').trim();
@@ -1033,26 +991,16 @@
             message.textContent = t.updateRunning;
 
             try {
-                const res = await fetch('/api/update/apply', {
-                    method: 'POST',
-                    headers: { 'X-PWFE-Update-Password': password }
-                });
+                const res = await fetch('/api/update/apply', { method: 'POST' });
                 const data = await res.json().catch(() => ({}));
 
                 if (res.status === 202) {
-                    passwordInput.value = '';
                     pollUpdate(oldVersion);
                     return;
                 }
 
                 applyBtn.disabled = false;
-                if (res.status === 403 || data.code === 'wrong_password') {
-                    message.textContent = t.updateWrongPassword;
-                } else if (res.status === 429 || data.code === 'rate_limited') {
-                    message.textContent = t.updateRateLimited;
-                } else if (res.status === 503 || data.code === 'not_configured') {
-                    message.textContent = t.updateNotConfigured;
-                } else if (res.status === 409 || data.code === 'no_update') {
+                if (res.status === 409 || data.code === 'no_update') {
                     message.textContent = t.updateUpToDate;
                 } else {
                     message.textContent = (data.error || t.updateError);

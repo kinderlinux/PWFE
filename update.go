@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"crypto/ed25519"
-	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
@@ -13,7 +12,6 @@ import (
 	"fmt"
 	"io"
 	"log"
-	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -28,16 +26,13 @@ import (
 var version = "dev"
 
 const (
-	defaultUpdateRepo    = "kinderlinux/PWFE"
-	binaryAssetName      = "pwfe-linux-amd64"
-	updatePublicKeyB64   = "s2IHVbpwkAW4QTAAI6BHeImQzLh1X7gH+aj/LuvqhyE="
-	updateCheckTTL       = 5 * time.Minute
-	maxReleaseBytes      = 2 << 20
-	maxAssetBytes        = 64 << 20
-	maxNoteRunes         = 2000
-	maxUpdateAttempts    = 5
-	updateAttemptWindow  = 5 * time.Minute
-	updatePasswordHeader = "X-PWFE-Update-Password"
+	defaultUpdateRepo  = "kinderlinux/PWFE"
+	binaryAssetName    = "pwfe-linux-amd64"
+	updatePublicKeyB64 = "s2IHVbpwkAW4QTAAI6BHeImQzLh1X7gH+aj/LuvqhyE="
+	updateCheckTTL     = 5 * time.Minute
+	maxReleaseBytes    = 2 << 20
+	maxAssetBytes      = 64 << 20
+	maxNoteRunes       = 2000
 
 	updateStateName          = "update-state.json"
 	healthChecksRequired     = 5
@@ -47,10 +42,7 @@ const (
 	maintenanceInterval      = 24 * time.Hour
 )
 
-var (
-	errPasswordNotConfigured = errors.New("güncelleme şifresi belirlenmemiş")
-	errNoRelease             = errors.New("henüz release yayınlanmadı")
-)
+var errNoRelease = errors.New("henüz release yayınlanmadı")
 
 // semVer, MAJOR.MINOR.PATCH biçiminde bir sürümdür.
 type semVer struct {
@@ -636,144 +628,6 @@ func runUpdateMaintenance(port int) {
 	}
 }
 
-func updatePasswordPath() string {
-	if path := strings.TrimSpace(os.Getenv("PWFE_UPDATE_PASSWORD_FILE")); path != "" {
-		return path
-	}
-	return filepath.Join(configDir, "update.passwd")
-}
-
-func hashUpdatePassword(saltHex, password string) string {
-	sum := sha256.Sum256([]byte(saltHex + password))
-	return hex.EncodeToString(sum[:])
-}
-
-func writeUpdatePassword(password string) error {
-	if password == "" {
-		return errors.New("şifre boş olamaz")
-	}
-
-	salt := make([]byte, 16)
-	if _, err := rand.Read(salt); err != nil {
-		return err
-	}
-	saltHex := hex.EncodeToString(salt)
-	data := saltHex + ":" + hashUpdatePassword(saltHex, password) + "\n"
-
-	path := updatePasswordPath()
-	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
-		return err
-	}
-
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, []byte(data), 0600); err != nil {
-		return err
-	}
-	if err := os.Chmod(tmp, 0600); err != nil {
-		_ = os.Remove(tmp)
-		return err
-	}
-	return os.Rename(tmp, path)
-}
-
-func verifyUpdatePassword(password string) (bool, error) {
-	data, err := os.ReadFile(updatePasswordPath())
-	if err != nil {
-		if os.IsNotExist(err) {
-			return false, errPasswordNotConfigured
-		}
-		return false, err
-	}
-
-	parts := strings.SplitN(strings.TrimSpace(string(data)), ":", 2)
-	if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
-		return false, errors.New("geçersiz şifre dosyası")
-	}
-
-	expected := hashUpdatePassword(parts[0], password)
-	return subtle.ConstantTimeCompare([]byte(expected), []byte(parts[1])) == 1, nil
-}
-
-const passwordAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"
-
-func generateUpdatePassword(length int) (string, error) {
-	if length <= 0 {
-		return "", errors.New("geçersiz şifre uzunluğu")
-	}
-
-	alphabetLen := len(passwordAlphabet)
-	limit := 256 - (256 % alphabetLen)
-	out := make([]byte, 0, length)
-	buf := make([]byte, length*2)
-
-	for len(out) < length {
-		if _, err := rand.Read(buf); err != nil {
-			return "", err
-		}
-		for _, value := range buf {
-			if int(value) >= limit {
-				continue
-			}
-			out = append(out, passwordAlphabet[int(value)%alphabetLen])
-			if len(out) == length {
-				break
-			}
-		}
-	}
-	return string(out), nil
-}
-
-type updateAttempt struct {
-	count int
-	first time.Time
-}
-
-var updateAttempts = struct {
-	sync.Mutex
-	items map[string]*updateAttempt
-}{items: make(map[string]*updateAttempt)}
-
-func updateAttemptAllowed(ip string) bool {
-	updateAttempts.Lock()
-	defer updateAttempts.Unlock()
-
-	item, ok := updateAttempts.items[ip]
-	if !ok {
-		return true
-	}
-	if time.Since(item.first) > updateAttemptWindow {
-		delete(updateAttempts.items, ip)
-		return true
-	}
-	return item.count < maxUpdateAttempts
-}
-
-func recordUpdateFailure(ip string) {
-	updateAttempts.Lock()
-	defer updateAttempts.Unlock()
-
-	item, ok := updateAttempts.items[ip]
-	if !ok || time.Since(item.first) > updateAttemptWindow {
-		updateAttempts.items[ip] = &updateAttempt{count: 1, first: time.Now()}
-		return
-	}
-	item.count++
-}
-
-func clearUpdateFailures(ip string) {
-	updateAttempts.Lock()
-	defer updateAttempts.Unlock()
-	delete(updateAttempts.items, ip)
-}
-
-func clientIP(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err == nil {
-		return host
-	}
-	return r.RemoteAddr
-}
-
 type updateStatus struct {
 	Stage   string `json:"stage"`
 	Version string `json:"version,omitempty"`
@@ -896,28 +750,6 @@ func handleUpdateApply(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusMethodNotAllowed, "method_not_allowed", "Sadece POST destekleniyor")
 		return
 	}
-
-	ip := clientIP(r)
-	if !updateAttemptAllowed(ip) {
-		writeJSONError(w, http.StatusTooManyRequests, "rate_limited", "Çok fazla hatalı deneme. 5 dakika sonra tekrar deneyin.")
-		return
-	}
-
-	ok, err := verifyUpdatePassword(r.Header.Get(updatePasswordHeader))
-	if err != nil {
-		if errors.Is(err, errPasswordNotConfigured) {
-			writeJSONError(w, http.StatusServiceUnavailable, "not_configured", "Güncelleme şifresi belirlenmemiş. Sunucuda 'sudo pwfe --set-update-password' çalıştırın.")
-			return
-		}
-		writeJSONError(w, http.StatusInternalServerError, "password_error", err.Error())
-		return
-	}
-	if !ok {
-		recordUpdateFailure(ip)
-		writeJSONError(w, http.StatusForbidden, "wrong_password", "Güncelleme şifresi yanlış.")
-		return
-	}
-	clearUpdateFailures(ip)
 
 	updateApplyMu.Lock()
 	defer updateApplyMu.Unlock()

@@ -271,36 +271,11 @@ func handlePreview(w http.ResponseWriter, r *http.Request) {
 }
 
 func main() {
-	os.Args = normalizeUpdatePasswordArgs(os.Args)
 	showVersion := flag.Bool("version", false, "Sürümü yazdır ve çık")
-	setUpdatePassword := flag.String("set-update-password", "", "Güncelleme şifresini belirle (değer boş bırakılırsa rastgele üretilir)")
 	flag.Parse()
 
 	if *showVersion {
 		fmt.Println(currentVersion())
-		return
-	}
-
-	if flagWasSet("set-update-password") {
-		initConfigPath()
-		password := *setUpdatePassword
-		generated := false
-		if password == "" {
-			var err error
-			password, err = generateUpdatePassword(16)
-			if err != nil {
-				log.Fatal("Güncelleme şifresi üretilemedi: ", err)
-			}
-			generated = true
-		}
-		if err := writeUpdatePassword(password); err != nil {
-			log.Fatal("Güncelleme şifresi yazılamadı: ", err)
-		}
-		if generated {
-			fmt.Printf("Güncelleme şifresi: %s\n", password)
-		} else {
-			fmt.Println("Güncelleme şifresi güncellendi.")
-		}
 		return
 	}
 
@@ -342,31 +317,6 @@ func main() {
 	addr := fmt.Sprintf("0.0.0.0:%d", currentConfig.Port)
 	log.Printf("PWFE başlatıldı. Port: %d, Sürüm: %s", currentConfig.Port, currentVersion())
 	log.Fatal(http.ListenAndServe(addr, nil))
-}
-
-func flagWasSet(name string) bool {
-	found := false
-	flag.Visit(func(f *flag.Flag) {
-		if f.Name == name {
-			found = true
-		}
-	})
-	return found
-}
-
-// normalizeUpdatePasswordArgs, son argüman olarak verilen
-// "--set-update-password" bayrağını "--set-update-password=" biçimine çevirir.
-// Böylece rastgele şifre üretimi flag paketi hata vermeden çalışır. Değer
-// bekleyen bayrağın yanındaki argümanlara (ör. "-ile-baslayan-sifre") dokunmaz.
-func normalizeUpdatePasswordArgs(args []string) []string {
-	if len(args) < 2 {
-		return args
-	}
-	last := len(args) - 1
-	if args[last] == "--set-update-password" || args[last] == "-set-update-password" {
-		args[last] += "="
-	}
-	return args
 }
 
 func handleHealth(w http.ResponseWriter, r *http.Request) {
