@@ -32,7 +32,6 @@ Seçenekler (isteğe bağlı):
   --prefix DIR          Kurulum dizini (varsayılan: ~/.local/share/pwfe)
   --config-dir DIR      Config dizini (varsayılan: ~/.config/pwfe)
   --unit-dir DIR        systemd user unit dizini (varsayılan: ~/.config/systemd/user)
-  --linger              loginctl enable-linger <user> (yalnızca root)
   -h, --help            Yardım
 
 Kaldırma:
@@ -47,7 +46,6 @@ while [[ $# -gt 0 ]]; do
     --prefix) PREFIX="${2:-}"; [[ -n "$PREFIX" ]] || die "--prefix için dizin gerekli"; shift 2 ;;
     --config-dir) CONFIG_DIR="${2:-}"; [[ -n "$CONFIG_DIR" ]] || die "--config-dir için dizin gerekli"; shift 2 ;;
     --unit-dir) UNIT_DIR="${2:-}"; [[ -n "$UNIT_DIR" ]] || die "--unit-dir için dizin gerekli"; shift 2 ;;
-    --linger) DO_LINGER=1; shift ;;
     --yes|-y) shift ;; # uyumluluk
     -h|--help) usage; exit 0 ;;
     *) die "Bilinmeyen parametre: $1 (--help)" ;;
@@ -78,10 +76,6 @@ if [[ -f "$CONFIG_DIR/config.json" ]]; then
   # mevcut config'ten portu oku (yapılandırmaya dokunma)
   EXISTING_PORT="$(grep -oE '"port"[[:space:]]*:[[:space:]]*[0-9]+' "$CONFIG_DIR/config.json" 2>/dev/null | grep -oE '[0-9]+' | head -n1 || true)"
   if [[ -n "${EXISTING_PORT:-}" ]]; then PORT="$EXISTING_PORT"; fi
-fi
-
-if [[ $DO_LINGER -eq 1 && ${EUID:-$(id -u)} -ne 0 ]]; then
-  die "--linger root gerektirir: sudo ./install.sh --user-target $TARGET_USER --linger"
 fi
 
 # Linger sorusu: sadece root/sudo çalıştırmada sorulur; varsayılan hayır; otomatik yes yok.
