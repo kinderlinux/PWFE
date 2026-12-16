@@ -39,3 +39,5 @@ PWFE güvenilir yerel ağlarda kullanılmak için tasarlanmıştır.
 ## Lisans
 
 GNU Affero General Public License v3.0 (AGPL-3.0). Ayrıntılar için `LICENSE` dosyasına bakın.
+
+*KinderLinux tarafından <3*
