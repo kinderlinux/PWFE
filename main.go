@@ -1,9 +1,11 @@
 package main
 
 import (
+	"embed"
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io/fs"
 	"log"
 	"net/http"
 	"os"
@@ -270,6 +272,9 @@ func handlePreview(w http.ResponseWriter, r *http.Request) {
 	http.ServeFile(w, r, decodedPath)
 }
 
+//go:embed static/*
+var embeddedStatic embed.FS
+
 func main() {
 	showVersion := flag.Bool("version", false, "Sürümü yazdır ve çık")
 	flag.Parse()
@@ -281,18 +286,11 @@ func main() {
 
 	loadConfig()
 
-	exePath, err := os.Executable()
-	staticDir := "./static"
-	if err == nil {
-		exeDir := filepath.Dir(exePath)
-		candidate := filepath.Join(exeDir, "static")
-		if _, err := os.Stat(candidate); err == nil {
-			staticDir = candidate
-		}
+	staticContent, err := fs.Sub(embeddedStatic, "static")
+	if err != nil {
+		log.Fatal("static içerik yüklenemedi:", err)
 	}
-
-	fs := http.FileServer(http.Dir(staticDir))
-	http.Handle("/", fs)
+	http.Handle("/", http.FileServer(http.FS(staticContent)))
 
 	http.HandleFunc("/health", handleHealth)
 	http.HandleFunc("/api/config", func(w http.ResponseWriter, r *http.Request) {
