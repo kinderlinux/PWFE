@@ -312,6 +312,41 @@
             overflow-x: auto;
             margin: 0;
         }
+
+        /* Settings modal bigger */
+        #settingsModal .modal-content {
+            max-width: 760px;
+            width: 92vw;
+        }
+        #settingsModal .dir-list {
+            max-height: 45vh;
+            min-height: 180px;
+        }
+        #settingsModal .dir-item {
+            padding: 10px 12px;
+            font-size: 14px;
+        }
+        #settingsModal .add-form input {
+            padding: 10px;
+            font-size: 14px;
+        }
+
+        /* Whats new modal */
+        #whatsNewModal .modal-content {
+            max-width: 560px;
+            width: 92vw;
+        }
+        .whats-new-list {
+            margin: 10px 0 0 18px;
+            padding: 0;
+            color: #e0e0e0;
+            line-height: 1.7;
+        }
+        .whats-new-version {
+            font-size: 13px;
+            color: #9ecbff;
+            margin-bottom: 8px;
+        }
     </style>
 </head>
 <body>
@@ -388,6 +423,21 @@
         </div>
     </div>
 
+    <!-- Whats New Modal -->
+    <div class="modal" id="whatsNewModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 data-i18n="whatsNewTitle">Bu sürümde neler yeni</h3>
+                <button class="close-btn" onclick="closeWhatsNew()">&times;</button>
+            </div>
+            <p class="whats-new-version" id="whatsNewVersion"></p>
+            <ul class="whats-new-list" id="whatsNewList"></ul>
+            <div style="margin-top:16px; display:flex; justify-content:flex-end;">
+                <button class="btn-primary" onclick="closeWhatsNew()" data-i18n="whatsNewClose">Kapat</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Settings Modal -->
     <div class="modal" id="settingsModal">
         <div class="modal-content">
@@ -419,6 +469,9 @@
     <script>
         const translations = {
             tr: {
+                whatsNewTitle: "Bu s\u00fcr\u00fcmde yenilikler",
+                whatsNewClose: "Kapat",
+                whatsNewItems: ["Payla\u015f\u0131lan klas\u00f6rler penceresi b\u00fcy\u00fct\u00fcld\u00fc ve daha rahat kullan\u0131l\u0131r hale geldi.", "Uygulama a\u00e7\u0131ld\u0131\u011f\u0131nda bu s\u00fcr\u00fcmdeki yenilikleri g\u00f6steren bildirim eklendi."],
                 settings: "Ayarlar",
                 root: "Ana Dizin",
                 name: "Ad",
@@ -469,6 +522,9 @@
                 updateNotes: "Sürüm notları"
             },
             en: {
+                whatsNewTitle: "What's new in this version",
+                whatsNewClose: "Close",
+                whatsNewItems: ["The shared folders window is larger and easier to use.", "A notice now shows what's new in this version when the app opens."],
                 settings: "Settings",
                 root: "Root",
                 name: "Name",
@@ -519,6 +575,9 @@
                 updateNotes: "Release notes"
             },
             de: {
+                whatsNewTitle: "Neuigkeiten in dieser Version",
+                whatsNewClose: "Schlie\u00dfen",
+                whatsNewItems: ["Das Fenster f\u00fcr freigegebene Ordner ist jetzt gr\u00f6\u00dfer und angenehmer zu nutzen.", "Beim Start zeigt die App jetzt einen Hinweis auf die Neuerungen dieser Version."],
                 settings: "Einstellungen",
                 root: "Stamm",
                 name: "Name",
@@ -593,6 +652,19 @@
                 newDirInput.placeholder = translations[lang].dirPlaceholder;
             }
             filterAndRenderFiles();
+            const whatsNewModal = document.getElementById('whatsNewModal');
+            if (whatsNewModal && whatsNewModal.style.display === 'flex') {
+                const list = document.getElementById('whatsNewList');
+                const t = translations[lang] || translations.tr;
+                if (list && t.whatsNewItems) {
+                    list.innerHTML = '';
+                    t.whatsNewItems.forEach(text => {
+                        const li = document.createElement('li');
+                        li.textContent = text;
+                        list.appendChild(li);
+                    });
+                }
+            }
         }
 
         function formatSize(bytes) {
@@ -911,6 +983,47 @@
             document.getElementById('previewContent').innerHTML = '';
         }
 
+        let whatsNewChecked = false;
+
+        function closeWhatsNew() {
+            const modal = document.getElementById('whatsNewModal');
+            if (modal) modal.style.display = 'none';
+            const ver = modal ? modal.dataset.version : '';
+            if (ver) {
+                try {
+                    // eski kayıtları temizle, sadece bu sürüm için kaydet
+                    Object.keys(localStorage).forEach(k => {
+                        if (k === 'pwfe_seen_version' || k.startsWith('pwfe_whatsnew_')) localStorage.removeItem(k);
+                    });
+                    localStorage.setItem('pwfe_seen_version', ver);
+                } catch (e) {}
+            }
+        }
+
+        function showWhatsNewIfNeeded(version) {
+            if (!version || whatsNewChecked) return;
+            whatsNewChecked = true;
+            let seen = '';
+            try { seen = localStorage.getItem('pwfe_seen_version') || ''; } catch (e) {}
+            if (seen === version) return;
+
+            const t = translations[currentLang] || translations.tr;
+            const modal = document.getElementById('whatsNewModal');
+            const verEl = document.getElementById('whatsNewVersion');
+            const list = document.getElementById('whatsNewList');
+            if (!modal || !list) return;
+            modal.dataset.version = version;
+            verEl.textContent = 'v' + version;
+            list.innerHTML = '';
+            const items = (t && t.whatsNewItems) || [];
+            items.forEach(text => {
+                const li = document.createElement('li');
+                li.textContent = text;
+                list.appendChild(li);
+            });
+            modal.style.display = 'flex';
+        }
+
         let updatePolling = false;
 
         async function loadVersion() {
@@ -918,9 +1031,11 @@
                 const res = await fetch('/api/version', { cache: 'no-store' });
                 if (!res.ok) return null;
                 const data = await res.json();
+                const ver = data.version || '';
                 const label = document.getElementById('versionLabel');
-                if (label) label.textContent = 'v' + (data.version || '');
-                return data.version || '';
+                if (label) label.textContent = 'v' + ver;
+                showWhatsNewIfNeeded(ver);
+                return ver;
             } catch (e) {
                 return null;
             }
@@ -1165,6 +1280,8 @@
                     closePreview();
                 } else if (modal.id === 'updateModal') {
                     closeUpdateModal();
+                } else if (modal.id === 'whatsNewModal') {
+                    closeWhatsNew();
                 }
             });
         });
@@ -1174,12 +1291,15 @@
             const previewModal = document.getElementById('previewModal');
             const settingsModal = document.getElementById('settingsModal');
             const updateModal = document.getElementById('updateModal');
+            const whatsNewModal = document.getElementById('whatsNewModal');
             if (updateModal.style.display === 'flex') {
                 closeUpdateModal();
             } else if (previewModal.style.display === 'flex') {
                 closePreview();
             } else if (settingsModal.style.display === 'flex') {
                 closeSettings();
+            } else if (whatsNewModal && whatsNewModal.style.display === 'flex') {
+                closeWhatsNew();
             }
         });
 
