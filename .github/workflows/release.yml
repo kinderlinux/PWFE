@@ -1,0 +1,71 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Resolve version
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          version="${tag#v}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "$version" > version.txt
+
+      - name: Build linux/amd64 binary
+        shell: bash
+        run: |
+          set -euo pipefail
+          export CGO_ENABLED=0 GOOS=linux GOARCH=amd64
+          go build -trimpath -ldflags "-s -w -X main.version=${{ steps.meta.outputs.version }}" -o pwfe-linux-amd64 .
+          chmod 0755 pwfe-linux-amd64
+          sha256sum pwfe-linux-amd64 > pwfe-linux-amd64.sha256
+
+      - name: Sign binary (Ed25519, base64)
+        shell: bash
+        env:
+          PWFE_UPDATE_SIGNING_KEY_PEM: ${{ secrets.PWFE_UPDATE_SIGNING_KEY_PEM }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${PWFE_UPDATE_SIGNING_KEY_PEM:-}" ]]; then
+            echo "PWFE_UPDATE_SIGNING_KEY_PEM secret'i eksik; imzasız release yayınlanamaz." >&2
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$PWFE_UPDATE_SIGNING_KEY_PEM" > /tmp/pwfe-signing.pem
+          # Raw binary signature, base64 encoded. Verifier expects base64 Ed25519 signature of pwfe-linux-amd64 bytes.
+          openssl pkeyutl -sign -rawin -inkey /tmp/pwfe-signing.pem -in pwfe-linux-amd64 -out /tmp/pwfe-linux-amd64.sig.bin
+          base64 -w0 /tmp/pwfe-linux-amd64.sig.bin > pwfe-linux-amd64.sig
+          rm -f /tmp/pwfe-signing.pem /tmp/pwfe-linux-amd64.sig.bin
+          test -s pwfe-linux-amd64.sig
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: PWFE v${{ steps.meta.outputs.version }}
+          generate_release_notes: true
+          fail_on_unmatched_files: false
+          files: |
+            pwfe-linux-amd64
+            pwfe-linux-amd64.sha256
+            pwfe-linux-amd64.sig
+            version.txt

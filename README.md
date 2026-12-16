@@ -1,104 +1,102 @@
-# ! ŞU ANDA KULLANMAYINIZ PROJEYE ARA VERDİM ! 
-
-
 # Panda Web File Explorer (PWFE)
 
-Yerel ağınızda çalışan, hafif bir web dosya gezginidir. Go ile yazılmıştır; varsayılan port **7933**'tür. Arch Linux için kurulum betiği ve systemd servisi içerir.
+Hafif, yerel ağ odaklı bir web dosya gezginidir. Go ile yazılır; tek binary (`pwfe`) ve tek user-level systemd servisi olarak çalışır.
 
-## Özellikler
+## v1.0.0 modeli
 
-- 🚀 Hafif: harici çalışma zamanı gerektirmeyen `pwfe` ve `pwfe-update` binary'leri.
-- 📂 Şifresiz web paneli: paylaşılan klasörleri **Ayarlar**'dan ekleyin.
-- 📥 Dosya indirme ve tarayıcıda önizleme.
-- 🔄 Web arayüzünden tek tıkla güncelleme.
-- 🛡️ Güncelleme işlemi şifre ile korunur.
-- ⚙️ Açılışta kullanıcı girişi gerekmeden otomatik başlar.
+- **Sürümleme:** SemVer (`1.0.0`).
+- **Güncelleme kaynağı:** GitHub Releases (`kinderlinux/PWFE`).
+- **Tek servis:** `pwfe.service` (user systemd). Ayrı updater servisi/binary yok.
+- **Güncelleme akışı:** web UI şifre ister -> `/api/update/apply` yeni release'i indirir, SHA256 + Ed25519 imzasını doğrular, binary'yi değiştirir ve servisi restart eder. Önceki sürüm `pwfe.prev` olarak saklanır.
+- **Rollback:** son 1 sürüm yedeği tutulur. Sağlık kontrolü başarısız olursa otomatik rollback denenir. Yedek 5 sağlıklı gün sonra silinebilir.
+- **Hedef platform:** Arch Linux (`linux/amd64`).
 
----
-
-## Kurulum (Arch Linux)
-
-Tek satır kurulum (betiği önce indirip incelemek istemiyorsanız):
+## Kurulum (Arch Linux, user systemd)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/kinderlinux/PWFE/main/install.sh | sudo bash
+git clone https://github.com/kinderlinux/PWFE.git
+cd PWFE
+./install.sh --user
 ```
 
-Betik sırasıyla:
+Betik:
 
-1. `go`, `git` ve `curl` araçlarını kontrol eder; eksikse onayınızla `pacman` ile kurar.
-2. İlk kurulumda **güncelleme şifresini sorar**.
-3. `pwfe` ve `pwfe-update` programlarını derleyip `/opt/pwfe` altına kurar.
-4. Servisi kurar ve açılışta otomatik başlayacak şekilde etkinleştirir.
+- eksik `go/git/curl` varsa root çalıştırıldığında `pacman` ile kurmayı teklif eder,
+- `pwfe` binary'sini derler,
+- varsayılan olarak `~/.local/share/pwfe` altına kurar,
+- config/state'i `~/.config/pwfe` altına koyar (`PWFE_CONFIG`),
+- `~/.config/systemd/user/pwfe.service` kurar,
+- ilk kurulumda güncelleme şifresini sorar,
+- `systemctl --user daemon-reload && enable --now pwfe.service` dener.
 
-> Güncelleme şifresi ilk kurulumda sorulur ve sonraki kurulumlarda korunur. Yalnızca güncelleme başlatmak için kullanılır; dosya erişiminde şifre yoktur.
+Boot sonrası kullanıcı oturumu olmadan da çalışsın istiyorsanız (root):
 
-Kurulumdan sonra tarayıcıdan sunucu adresini açın:
+```bash
+sudo ./install.sh --user --user-target "$USER" --linger
+# veya ayrı:
+sudo loginctl enable-linger "$USER"
+```
+
+> `loginctl enable-linger` programa gömülü değildir; install.sh/manuel komut ile yapılır.
+
+Yerel kaynaktan test kurulumu (GitHub'dan klonlamaz):
+
+```bash
+./install.sh --user --source .
+./uninstall.sh
+```
+
+Panel:
 
 ```text
-http://<SUNUCU_IP>:7933
+http://127.0.0.1:7933
 ```
-
-**Ayarlar** butonundan paylaşmak istediğiniz klasörleri ekleyin.
-
----
 
 ## Güncelleme
 
-Web arayüzünün sol üstündeki **Güncelle** butonunu kullanın. Yeni sürüm yoksa dosyalara dokunulmaz.
+- Web arayüzünden **Güncelle** butonu ile.
+- Endpoint'ler: `GET /api/version`, `GET /api/update/check`, `POST /api/update/apply`, `GET /api/update/status`, `GET /health`.
+- `/api/version` SemVer string döner (`{"version":"1.0.0"}`).
+- Release assetleri:
+  - `pwfe-linux-amd64` (binary)
+  - `pwfe-linux-amd64.sha256`
+  - `pwfe-linux-amd64.sig` (binary'nin raw bytes'ı üzerinde Ed25519 imza, **base64**)
 
-Komut satırından:
+İmza doğrulaması için public key binary içine gömülüdür (sabit).
 
-```bash
-sudo /opt/pwfe/pwfe-update --check
-sudo systemctl start pwfe-update.service
-```
+**GitHub secret:** `PWFE_UPDATE_SIGNING_KEY_PEM`, gömülü public key ile eşleşen Ed25519 özel anahtarın PEM değerini içermelidir. Workflow bu anahtarla `pwfe-linux-amd64` dosyasını imzalar ve base64 imzayı `pwfe-linux-amd64.sig` olarak yayınlar. Secret eksikse release imzasız kalır ve istemci güncellemeyi reddeder. Özel anahtar repoya asla konmaz.
 
-- Uzak sürüm, GitHub'daki `version.txt` ile karşılaştırılır.
-- Yeni sürüm varsa yalnızca `main.go` ve `static/index.html` indirilir ve derlenir.
-- Günlük: `/opt/pwfe/update.log`
-
-Yeni sürüm yayınlamak için `version.txt` dosyasını artırıp `main` dalına push etmek yeterlidir.
-
-### Güncelleme şifresini değiştirme
+## Manuel güncelleme şifresi
 
 ```bash
-sudo /opt/pwfe/pwfe --set-update-password 'yeni-sifre'
+PWFE_CONFIG=~/.config/pwfe/config.json ~/.local/share/pwfe/pwfe --set-update-password 'yeni-sifre'
 ```
-
----
 
 ## Kaldırma
 
 ```bash
-cd
-curl -O https://raw.githubusercontent.com/kinderlinux/PWFE/main/install.sh
-chmod +x ./install.sh
-sudo bash ./install.sh --uninstall
-rm -rf ./install.sh
+./uninstall.sh
+# veya: ./install.sh --uninstall
 ```
 
-Bu komut servisi durdurur, systemd birimlerini, `/opt/pwfe` ve `/etc/pwfe` dizinlerini (config ve güncelleme şifresi dahil) siler.
-
----
+Servisi durdurur, `~/.local/share/pwfe` ve `~/.config/pwfe` dizinlerini siler.
 
 ## Dizin düzeni
 
 ```text
-/opt/pwfe/
-├── pwfe                 # web sunucusu
-├── pwfe-update          # güncelleyici
-├── static/index.html    # arayüz
-├── version.txt          # yerel sürüm
-├── update.log           # güncelleme günlüğü
-└── .update/             # geçici derleme dizini
+~/.local/share/pwfe/
+├── pwfe                 # web sunucusu (tek binary)
+├── pwfe.prev             # önceki sürüm (rollback için, geçici)
+├── static/index.html
+├── version.txt
+└── update.log
 
-/etc/pwfe/
-├── config.json          # port ve paylaşılan klasörler
-└── update.passwd        # güncelleme şifresi (0600)
+~/.config/pwfe/
+├── config.json
+└── update.passwd        # 0600
 ```
 
-Ayarlar:
+Config:
 
 ```json
 {
@@ -107,26 +105,20 @@ Ayarlar:
 }
 ```
 
----
+## Güvenlik notları
 
-## Güvenlik
-
-- Güncelleme, GitHub deposundaki kodu **root olarak** derleyip çalıştırır. Depo hesabınızda 2FA ve korumalı dal kullanın.
-- Güncelleme şifresi düz HTTP üzerinden gönderilir. Gerekirse PWFE'yi yalnızca güvendiğiniz ağda çalıştırın veya önüne TLS sonlandıran bir reverse proxy koyun.
-- Dosya erişiminde şifre yoktur; paylaşılan klasörleri minimumda tutun.
-
----
+- Güncelleme şifresi düz HTTP ile gönderilir; PWFE'yi güvenilir ağda çalıştırın veya TLS reverse proxy arkasına koyun.
+- Paylaşılan klasörleri minimum tutun; PWFE dosya erişimi için ayrı auth katmanı içermez.
+- Release imza private key'i repoya konmaz; GitHub secret `PWFE_UPDATE_SIGNING_KEY_PEM` kullanılır.
 
 ## Sorun giderme
 
 | Sorun | Çözüm |
 |---|---|
-| Güncelle butonu "şifre belirlenmemiş" diyor | `sudo /opt/pwfe/pwfe --set-update-password 'yeni'` |
-| Güncelleme derlenemiyor | `sudo pacman -S --needed go` |
-| Güncelleme sonrası servis açılmıyor | `journalctl -u pwfe -n 50` ve `/opt/pwfe/update.log` |
-| Arayüze erişemiyorum | `sudo systemctl status pwfe`; port çakışması ve güvenlik duvarı |
-| Açılışta servis başlamıyor | `sudo systemctl enable --now pwfe` |
+| Servis başlamıyor | `systemctl --user status pwfe.service` ve `journalctl --user -u pwfe -n 80` |
+| Port açık değil | config `port` değerini ve `ss -ltnp | grep 7933` kontrol edin |
+| Güncelleme şifresi yok | `PWFE_CONFIG=~/.config/pwfe/config.json ~/.local/share/pwfe/pwfe --set-update-password 'yeni'` |
+| Boot sonrası açılmadı | `sudo loginctl enable-linger $USER` |
 
 ---
-
 *KinderLinux tarafından ❤️*

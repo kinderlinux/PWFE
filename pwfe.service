@@ -1,14 +1,15 @@
 [Unit]
 Description=Panda Web File Explorer (PWFE)
-After=network.target
+After=network-online.target
+Wants=network-online.target
 
 [Service]
 Type=simple
-User=root
-WorkingDirectory=/opt/pwfe
-ExecStart=/opt/pwfe/pwfe
+WorkingDirectory=%h/.local/share/pwfe
+ExecStart=%h/.local/share/pwfe/pwfe
 Restart=always
 RestartSec=3
+Environment=PWFE_CONFIG=%h/.config/pwfe/config.json
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=default.target

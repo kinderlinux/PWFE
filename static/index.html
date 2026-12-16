@@ -472,20 +472,21 @@
                 updateChecking: "Sürüm kontrol ediliyor...",
                 updateCurrent: "Mevcut sürüm",
                 updateLatest: "Son sürüm",
-                updateAvailable: "Yeni sürüm mevcut.",
+                updateAvailable: "Yeni sürüm var.",
                 updateUpToDate: "Sistem güncel.",
                 updatePasswordLabel: "Güncelleme şifresi",
                 updateCheck: "Kontrol Et",
                 updateStart: "Güncelle",
                 updateRunning: "Güncelleme çalışıyor...",
                 updateSuccess: "Güncelleme tamamlandı. Sayfa yenileniyor...",
-                updateTimeout: "Güncelleme zaman aşımına uğradı. Günlük: /opt/pwfe/update.log",
+                updateTimeout: "Güncelleme zaman aşımına uğradı. Günlük: ~/.local/share/pwfe/update.log",
                 updateWrongPassword: "Güncelleme şifresi yanlış.",
                 updateRateLimited: "Çok fazla hatalı deneme. 5 dakika sonra tekrar deneyin.",
-                updateNotConfigured: "Güncelleme şifresi belirlenmemiş. Sunucuda 'sudo pwfe --set-update-password' çalıştırın.",
+                updateNotConfigured: "Güncelleme şifresi belirlenmemiş. install.sh ile ayarlayın veya pwfe --set-update-password kullanın.",
                 updateEmptyPassword: "Lütfen güncelleme şifresini girin.",
                 updateError: "Güncelleme başlatılamadı.",
-                updateCheckFailed: "Sürüm kontrol edilemedi."
+                updateCheckFailed: "Sürüm kontrol edilemedi.",
+                updateNotes: "Sürüm notları"
             },
             en: {
                 settings: "Settings",
@@ -533,13 +534,14 @@
                 updateStart: "Update",
                 updateRunning: "Update in progress...",
                 updateSuccess: "Update completed. Reloading...",
-                updateTimeout: "Update timed out. Log: /opt/pwfe/update.log",
+                updateTimeout: "Update timed out. Log: ~/.local/share/pwfe/update.log",
                 updateWrongPassword: "Update password is incorrect.",
                 updateRateLimited: "Too many failed attempts. Try again in 5 minutes.",
-                updateNotConfigured: "Update password is not configured. Run 'sudo pwfe --set-update-password' on the server.",
+                updateNotConfigured: "Update password is not configured. Set it via install.sh or pwfe --set-update-password.",
                 updateEmptyPassword: "Please enter the update password.",
                 updateError: "Update could not be started.",
-                updateCheckFailed: "Version check failed."
+                updateCheckFailed: "Version check failed.",
+                updateNotes: "Release notes"
             },
             de: {
                 settings: "Einstellungen",
@@ -587,13 +589,14 @@
                 updateStart: "Aktualisieren",
                 updateRunning: "Aktualisierung läuft...",
                 updateSuccess: "Aktualisierung abgeschlossen. Seite wird neu geladen...",
-                updateTimeout: "Zeitüberschreitung bei der Aktualisierung. Protokoll: /opt/pwfe/update.log",
+                updateTimeout: "Zeitüberschreitung bei der Aktualisierung. Protokoll: ~/.local/share/pwfe/update.log",
                 updateWrongPassword: "Das Aktualisierungspasswort ist falsch.",
                 updateRateLimited: "Zu viele Fehlversuche. Versuchen Sie es in 5 Minuten erneut.",
-                updateNotConfigured: "Kein Aktualisierungspasswort konfiguriert. Führen Sie 'sudo pwfe --set-update-password' auf dem Server aus.",
+                updateNotConfigured: "Kein Aktualisierungspasswort konfiguriert. Setzen Sie es über install.sh oder pwfe --set-update-password.",
                 updateEmptyPassword: "Bitte geben Sie das Aktualisierungspasswort ein.",
                 updateError: "Aktualisierung konnte nicht gestartet werden.",
-                updateCheckFailed: "Versionsprüfung fehlgeschlagen."
+                updateCheckFailed: "Versionsprüfung fehlgeschlagen.",
+                updateNotes: "Versionshinweise"
             }
         };
 
@@ -946,8 +949,8 @@
                 if (!res.ok) return null;
                 const data = await res.json();
                 const label = document.getElementById('versionLabel');
-                if (label) label.textContent = 'v' + data.version;
-                return data.version;
+                if (label) label.textContent = 'v' + (data.version || '');
+                return data.version || '';
             } catch (e) {
                 return null;
             }
@@ -983,17 +986,30 @@
                 const data = await res.json().catch(() => ({}));
                 if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
 
-                info.textContent = `${t.updateCurrent}: v${data.current} • ${t.updateLatest}: v${data.latest}`;
+                const current = data.current || '';
+                const latest = data.latest || '';
+                info.textContent = `${t.updateCurrent}: v${current} • ${t.updateLatest}: v${latest}`;
                 if (data.available) {
-                    message.textContent = t.updateAvailable;
+                    let msg = t.updateAvailable;
+                    if (data.html_url) {
+                        msg += `\n${data.html_url}`;
+                    }
+                    if (data.notes) {
+                        const notes = String(data.notes).trim();
+                        if (notes) msg += `\n\n${t.updateNotes}:\n${notes.slice(0, 800)}`;
+                    }
+                    message.textContent = msg;
+                    message.style.whiteSpace = 'pre-wrap';
                     passwordBox.style.display = 'block';
                     applyBtn.style.display = 'inline-block';
                 } else {
                     message.textContent = t.updateUpToDate;
+                    message.style.whiteSpace = '';
                 }
             } catch (e) {
                 info.textContent = t.updateCheckFailed;
                 message.textContent = e.message || '';
+                message.style.whiteSpace = '';
             }
         }
 
@@ -1011,7 +1027,7 @@
             }
 
             const currentLabel = document.getElementById('versionLabel').textContent || '';
-            const oldVersion = parseInt(currentLabel.replace(/^v/, ''), 10) || 0;
+            const oldVersion = currentLabel.replace(/^v/, '').trim();
 
             applyBtn.disabled = true;
             message.textContent = t.updateRunning;
@@ -1077,9 +1093,10 @@
                         if (res.ok) {
                             const data = await res.json();
                             const label = document.getElementById('versionLabel');
-                            if (label) label.textContent = 'v' + data.version;
-                            const newVersion = parseInt(data.version, 10) || 0;
-                            if (newVersion > oldVersion) {
+                            if (label) label.textContent = 'v' + (data.version || '');
+                            const newVersion = String(data.version || '').trim();
+                            const previous = String(oldVersion || '').trim();
+                            if (newVersion && newVersion !== previous) {
                                 message.textContent = t.updateSuccess;
                                 setTimeout(() => location.reload(), 1500);
                                 return;

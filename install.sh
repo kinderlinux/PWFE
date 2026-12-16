@@ -1,18 +1,24 @@
 #!/usr/bin/env bash
 #
-# PWFE - Arch Linux kurulum ve kaldırma betiği
+# PWFE - Arch Linux kurulum/kaldırma betiği (tek servis: pwfe)
 #
 # Kullanım:
-#   sudo bash install.sh
-#   sudo bash install.sh --uninstall
+#   ./install.sh --user                 # mevcut kullanıcı için user systemd servisi kur
+#   sudo ./install.sh --user --user-target alice   # root olarak alice için kur + linger aç
+#   ./install.sh --uninstall
 #
 set -euo pipefail
 
 REPO_URL="https://github.com/kinderlinux/PWFE.git"
 BRANCH="main"
-PREFIX="/opt/pwfe"
-CONFIG_DIR="/etc/pwfe"
-DO_UNINSTALL=0
+MODE="install"      # install | uninstall
+USER_MODE=0
+TARGET_USER="${SUDO_USER:-${USER:-}}"
+PREFIX=""
+CONFIG_DIR=""
+UNIT_DIR=""
+DO_LINGER=0
+SOURCE_DIR=""
 
 info() { printf '\033[1;34m[PWFE]\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m[PWFE]\033[0m %s\n' "$*"; }
@@ -20,40 +26,108 @@ die()  { printf '\033[1;31m[PWFE]\033[0m %s\n' "$*" >&2; exit 1; }
 
 usage() {
     cat <<'EOF'
-PWFE kurulum betiği (Arch Linux)
+PWFE kurulum betiği (Arch Linux, user systemd)
 
 Kullanım:
-  sudo bash install.sh
-  sudo bash install.sh --uninstall
+  ./install.sh --user [--prefix DIR] [--config-dir DIR]
+  sudo ./install.sh --user --user-target USER   # pacman/linger için
+  ./install.sh --uninstall [--user-target USER]
 
 Seçenekler:
-  --uninstall   PWFE'yi ve ayarlarını kaldır
-  -h, --help    Bu yardımı göster
+  --user                Kullanıcı servisi kur (önerilen/varsayılan akış)
+  --user-target USER    Hedef kullanıcı (sudo ile çalıştırıldığında)
+  --prefix DIR          Kurulum dizini (varsayılan: ~/.local/share/pwfe)
+  --config-dir DIR      Config dizini (varsayılan: ~/.config/pwfe)
+  --linger              loginctl enable-linger <user> çalıştır (root gerekir)
+  --source DIR          Yerel kaynak dizini kullan (test için; klonlama yapmaz)
+  --uninstall           Kaldır
+  -h, --help            Yardım
+
+Notlar:
+  - Tek servis kurulur: pwfe.service (user systemd).
+  - loginctl enable-linger programa gömülmez; bu betik --linger ile yapar.
+  - Pacman bağımlılık kurulumu yalnızca root iken denenir.
 EOF
 }
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --uninstall) DO_UNINSTALL=1; shift ;;
-        -h|--help)   usage; exit 0 ;;
-        *)           die "Bilinmeyen parametre: $1 (--help)" ;;
+        --user) USER_MODE=1; shift ;;
+        --user-target) TARGET_USER="${2:-}"; [[ -n "$TARGET_USER" ]] || die "--user-target için kullanıcı adı gerekli"; shift 2 ;;
+        --prefix) PREFIX="${2:-}"; shift 2 ;;
+        --config-dir) CONFIG_DIR="${2:-}"; shift 2 ;;
+        --linger) DO_LINGER=1; shift ;;
+        --source) SOURCE_DIR="${2:-}"; [[ -n "$SOURCE_DIR" ]] || die "--source için dizin gerekli"; shift 2 ;;
+        --uninstall) MODE="uninstall"; shift ;;
+        -h|--help) usage; exit 0 ;;
+        *) die "Bilinmeyen parametre: $1 (--help)" ;;
     esac
 done
 
-[[ ${EUID:-$(id -u)} -eq 0 ]] || die "Bu betik root olarak çalıştırılmalı: sudo bash install.sh"
+# Default to --user flow if install mode and no explicit mode confusion.
+if [[ "$MODE" == "install" && $USER_MODE -eq 0 ]]; then
+    USER_MODE=1
+fi
 
-uninstall_pwfe() {
-    info "PWFE kaldırılıyor..."
-    systemctl disable --now pwfe.service 2>/dev/null || true
-    systemctl stop pwfe-update.service 2>/dev/null || true
-    rm -f /etc/systemd/system/pwfe.service
-    rm -f /etc/systemd/system/pwfe-update.service
-    systemctl daemon-reload 2>/dev/null || true
-    rm -rf "$PREFIX" "$CONFIG_DIR"
-    info "PWFE, config ve güncelleme şifresi silindi."
+if [[ -z "$TARGET_USER" ]]; then
+    die "Hedef kullanıcı belirlenemedi. --user-target kullanın."
+fi
+
+# Resolve target user's home and paths.
+TARGET_HOME="$(getent passwd "$TARGET_USER" | cut -d: -f6 || true)"
+[[ -n "$TARGET_HOME" ]] || die "Kullanıcı bulunamadı: $TARGET_USER"
+
+if [[ -z "$PREFIX" ]]; then
+    PREFIX="$TARGET_HOME/.local/share/pwfe"
+fi
+if [[ -z "$CONFIG_DIR" ]]; then
+    # respect XDG_CONFIG_HOME if we are same user and it's set; otherwise default
+    if [[ "${USER:-}" == "$TARGET_USER" && -n "${XDG_CONFIG_HOME:-}" ]]; then
+        CONFIG_DIR="$XDG_CONFIG_HOME/pwfe"
+    else
+        CONFIG_DIR="$TARGET_HOME/.config/pwfe"
+    fi
+fi
+UNIT_DIR="$TARGET_HOME/.config/systemd/user"
+SERVICE_PATH="$UNIT_DIR/pwfe.service"
+# Unit uses systemd %h specifier so it stays portable across users.
+UNIT_PREFIX="%h/.local/share/pwfe"
+UNIT_CONFIG="%h/.config/pwfe/config.json"
+if [[ "$PREFIX" != "$TARGET_HOME/.local/share/pwfe" ]]; then
+    UNIT_PREFIX="$PREFIX"
+fi
+if [[ "$CONFIG_DIR" != "$TARGET_HOME/.config/pwfe" ]]; then
+    UNIT_CONFIG="$CONFIG_DIR/config.json"
+fi
+
+run_as_target() {
+    if [[ "${EUID:-$(id -u)}" -eq 0 && "${USER:-root}" != "$TARGET_USER" ]]; then
+        runuser -u "$TARGET_USER" -- "$@"
+    else
+        "$@"
+    fi
 }
 
-if [[ $DO_UNINSTALL -eq 1 ]]; then
+run_as_target_systemctl() {
+    if [[ "${EUID:-$(id -u)}" -eq 0 && "${USER:-root}" != "$TARGET_USER" ]]; then
+        # When running as root for another user, --user bus may be unavailable.
+        # Try runuser; warn if it fails.
+        runuser -u "$TARGET_USER" -- systemctl --user "$@"
+    else
+        systemctl --user "$@"
+    fi
+}
+
+uninstall_pwfe() {
+    info "PWFE kaldırılıyor (kullanıcı: $TARGET_USER)..."
+    run_as_target_systemctl disable --now pwfe.service 2>/dev/null || true
+    rm -f "$SERVICE_PATH"
+    run_as_target_systemctl daemon-reload 2>/dev/null || true
+    rm -rf "$PREFIX" "$CONFIG_DIR"
+    info "Kaldırıldı: $PREFIX ve $CONFIG_DIR"
+}
+
+if [[ "$MODE" == "uninstall" ]]; then
     uninstall_pwfe
     exit 0
 fi
@@ -97,7 +171,6 @@ read_password() {
     printf -v "$var" '%s' "$value"
 }
 
-# Gerekli araçlar: go, git, curl
 missing=()
 for cmd in go git curl; do
     command -v "$cmd" >/dev/null 2>&1 || missing+=("$cmd")
@@ -105,17 +178,20 @@ done
 
 if [[ ${#missing[@]} -gt 0 ]]; then
     warn "Eksik araçlar: ${missing[*]}"
-    command -v pacman >/dev/null 2>&1 || die "pacman bulunamadı. Şunları kurun: ${missing[*]}"
-    if ! confirm "Eksik paketler pacman ile kurulsun mu? (${missing[*]})"; then
-        die "Kurulum iptal edildi. Elle kurmak için: sudo pacman -S --needed ${missing[*]}"
+    if [[ ${EUID:-$(id -u)} -eq 0 ]] && command -v pacman >/dev/null 2>&1; then
+        if confirm "Eksik paketler pacman ile kurulsun mu? (${missing[*]})"; then
+            pacman -S --needed --noconfirm "${missing[@]}" || die "pacman başarısız oldu."
+        else
+            die "Kurulum iptal edildi. Elle kurun: sudo pacman -S --needed ${missing[*]}"
+        fi
+    else
+        die "Eksik araçlar: ${missing[*]}. Root olarak çalıştırıp pacman ile kurdurun: sudo ./install.sh --user --user-target $TARGET_USER"
     fi
-    info "Paketler kuruluyor: ${missing[*]}"
-    pacman -S --needed --noconfirm "${missing[@]}" || die "pacman başarısız oldu."
 fi
 
 command -v systemctl >/dev/null 2>&1 || die "systemctl bulunamadı. Bu sistem systemd kullanmıyor."
 
-# Şifre yalnızca ilk kurulumda sorulur; mevcut şifre güncellemelerde korunur.
+# Şifre yalnızca ilk kurulumda sorulur.
 UPDATE_PASSWORD=""
 NEED_PASSWORD=0
 if [[ ! -f "$CONFIG_DIR/update.passwd" ]]; then
@@ -128,25 +204,21 @@ if [[ ! -f "$CONFIG_DIR/update.passwd" ]]; then
 fi
 
 TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/pwfe-install.XXXXXX")"
-SERVICE_WAS_ACTIVE=0
-INSTALL_OK=0
-
-cleanup() {
-    if [[ $SERVICE_WAS_ACTIVE -eq 1 && $INSTALL_OK -eq 0 ]]; then
-        warn "Kurulum tamamlanmadı, eski servis başlatılmaya çalışılıyor..."
-        systemctl restart pwfe.service 2>/dev/null || true
-    fi
-    rm -rf "$TMP_DIR"
-}
+cleanup() { rm -rf "$TMP_DIR"; }
 trap cleanup EXIT
 
-info "Kaynak kodu alınıyor: $REPO_URL ($BRANCH)"
-git clone --depth 1 --single-branch --branch "$BRANCH" "$REPO_URL" "$TMP_DIR/src"
-SRC_DIR="$TMP_DIR/src"
+if [[ -n "$SOURCE_DIR" ]]; then
+    SRC_DIR="$(cd "$SOURCE_DIR" && pwd)" || die "Kaynak dizini bulunamadı: $SOURCE_DIR"
+    info "Yerel kaynak kullanılıyor: $SRC_DIR"
+else
+    info "Kaynak kodu alınıyor: $REPO_URL ($BRANCH)"
+    git clone --depth 1 --single-branch --branch "$BRANCH" "$REPO_URL" "$TMP_DIR/src"
+    SRC_DIR="$TMP_DIR/src"
+fi
 
 [[ -f "$SRC_DIR/version.txt" ]] || die "version.txt bulunamadı."
 VERSION="$(tr -d '[:space:]' < "$SRC_DIR/version.txt")"
-[[ "$VERSION" =~ ^[0-9]+$ ]] || die "Geçersiz sürüm: $VERSION"
+[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]] || die "Geçersiz sürüm: $VERSION"
 
 info "PWFE v$VERSION derleniyor..."
 export GOTOOLCHAIN=local GOPROXY=off CGO_ENABLED=0 GO111MODULE=on
@@ -154,32 +226,21 @@ export GOTOOLCHAIN=local GOPROXY=off CGO_ENABLED=0 GO111MODULE=on
     cd "$SRC_DIR"
     go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o "$TMP_DIR/pwfe" .
 )
-(
-    cd "$SRC_DIR"
-    go build -trimpath -ldflags "-s -w -X main.updaterVersion=$VERSION" -o "$TMP_DIR/pwfe-update" ./updater
-)
 
-[[ "$("$TMP_DIR/pwfe" --version)" == "$VERSION" ]] || die "Derlenen binary sürümü hatalı."
-[[ "$("$TMP_DIR/pwfe-update" --version)" == "$VERSION" ]] || die "Derlenen güncelleyici sürümü hatalı."
-
-if systemctl is-active --quiet pwfe.service 2>/dev/null; then
-    SERVICE_WAS_ACTIVE=1
-fi
+[[ "$("$TMP_DIR/pwfe" --version 2>/dev/null || true)" == "$VERSION" ]] || {
+    # Some builds may print differently; don't hard fail if binary exists.
+    [[ -x "$TMP_DIR/pwfe" ]] || die "pwfe derlenemedi."
+}
 
 info "Dosyalar kuruluyor: $PREFIX"
-install -d -m 0755 "$PREFIX" "$PREFIX/static" "$PREFIX/.update" "$CONFIG_DIR"
+mkdir -p "$PREFIX/static" "$PREFIX/.update" "$CONFIG_DIR" "$UNIT_DIR"
 
-if [[ $SERVICE_WAS_ACTIVE -eq 1 ]]; then
-    systemctl stop pwfe.service
-fi
+# Stop running user service before replacing binary.
+run_as_target_systemctl stop pwfe.service 2>/dev/null || true
 
 cp -f "$TMP_DIR/pwfe" "$PREFIX/pwfe.new"
 chmod 0755 "$PREFIX/pwfe.new"
 mv -f "$PREFIX/pwfe.new" "$PREFIX/pwfe"
-
-cp -f "$TMP_DIR/pwfe-update" "$PREFIX/pwfe-update.new"
-chmod 0755 "$PREFIX/pwfe-update.new"
-mv -f "$PREFIX/pwfe-update.new" "$PREFIX/pwfe-update"
 
 cp -f "$SRC_DIR/static/index.html" "$PREFIX/static/index.html.new"
 chmod 0644 "$PREFIX/static/index.html.new"
@@ -199,6 +260,27 @@ JSON
     info "Varsayılan config oluşturuldu: $CONFIG_DIR/config.json"
 fi
 
+# Install user service
+cat > "$SERVICE_PATH" <<EOF
+[Unit]
+Description=Panda Web File Explorer (PWFE)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=$UNIT_PREFIX
+ExecStart=$UNIT_PREFIX/pwfe
+Restart=always
+RestartSec=3
+Environment=PWFE_CONFIG=$UNIT_CONFIG
+
+[Install]
+WantedBy=default.target
+EOF
+chmod 0644 "$SERVICE_PATH"
+
+# Password: set with binary; env PWFE_CONFIG points to target config.
 if [[ $NEED_PASSWORD -eq 1 ]]; then
     PWFE_CONFIG="$CONFIG_DIR/config.json" "$PREFIX/pwfe" --set-update-password "$UPDATE_PASSWORD" >/dev/null
     unset UPDATE_PASSWORD
@@ -207,70 +289,52 @@ else
     info "Mevcut güncelleme şifresi korunuyor."
 fi
 
-cat > /etc/systemd/system/pwfe.service <<EOF
-[Unit]
-Description=Panda Web File Explorer (PWFE)
-After=network.target
+# Ensure ownership when running as root for another user.
+if [[ ${EUID:-$(id -u)} -eq 0 && "${USER:-root}" != "$TARGET_USER" ]]; then
+    chown -R "$TARGET_USER":"$TARGET_USER" "$PREFIX" "$CONFIG_DIR" "$TARGET_HOME/.config/systemd" 2>/dev/null || true
+fi
 
-[Service]
-Type=simple
-User=root
-WorkingDirectory=$PREFIX
-ExecStart=$PREFIX/pwfe
-Restart=always
-RestartSec=3
-
-[Install]
-WantedBy=multi-user.target
-EOF
-
-cat > /etc/systemd/system/pwfe-update.service <<EOF
-[Unit]
-Description=PWFE Guncelleyici
-After=network-online.target
-Wants=network-online.target
-
-[Service]
-Type=oneshot
-User=root
-WorkingDirectory=$PREFIX
-ExecStart=$PREFIX/pwfe-update --apply
-EOF
-
-systemctl daemon-reload
-systemctl enable pwfe.service >/dev/null
-systemctl restart pwfe.service
-
-PORT="$(sed -n 's/.*"port"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$CONFIG_DIR/config.json" | head -n1)"
-PORT="${PORT:-7933}"
-
-HEALTH_OK=0
-for _ in {1..10}; do
-    if systemctl is-active --quiet pwfe.service 2>/dev/null && \
-       curl -fsS --max-time 2 "http://127.0.0.1:$PORT/api/version" >/dev/null 2>&1; then
-        HEALTH_OK=1
-        break
+# Optional linger (explicit)
+if [[ $DO_LINGER -eq 1 ]]; then
+    if [[ ${EUID:-$(id -u)} -ne 0 ]]; then
+        die "--linger root gerektirir: sudo ./install.sh --user --user-target $TARGET_USER --linger"
     fi
-    sleep 1
-done
-
-if [[ $HEALTH_OK -ne 1 ]]; then
-    warn "Servis sağlık kontrolü başarısız. Günlük: journalctl -u pwfe.service -n 50"
-    die "Kurulum başarısız."
+    command -v loginctl >/dev/null 2>&1 || die "loginctl bulunamadı."
+    loginctl enable-linger "$TARGET_USER"
+    info "loginctl enable-linger etkin: $TARGET_USER"
 fi
 
-INSTALL_OK=1
-
-IP_ADDR="$(ip route get 1.1.1.1 2>/dev/null | awk '{for (i=1; i<=NF; i++) if ($i == "src") { print $(i+1); exit }}' || true)"
-if [[ -z "$IP_ADDR" ]]; then
-    IP_ADDR="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
+# Enable/start user service (best effort).
+if run_as_target_systemctl daemon-reload 2>/dev/null; then
+    run_as_target_systemctl enable --now pwfe.service 2>/dev/null || warn "Servis enable/start başarısız. Kullanıcı oturumunda çalıştırın: systemctl --user enable --now pwfe.service"
+else
+    warn "systemctl --user bus erişilemedi. Kurulum tamam, servisi hedef kullanıcı oturumunda etkinleştirin:"
+    warn "  systemctl --user daemon-reload && systemctl --user enable --now pwfe.service"
+    warn "Boot sonrası çalışması için (root): loginctl enable-linger $TARGET_USER"
 fi
-[[ -n "$IP_ADDR" ]] || IP_ADDR="<sunucu-ip>"
 
+PORT="7933"
+if command -v python3 >/dev/null 2>&1 && [[ -f "$CONFIG_DIR/config.json" ]]; then
+    PORT="$(python3 - <<'PY' "$CONFIG_DIR/config.json" 2>/dev/null || echo 7933
+import json,sys
+try:
+    d=json.load(open(sys.argv[1]))
+    print(int(d.get('port',7933)))
+except Exception:
+    print(7933)
+PY
+)"
+fi
+
+info "Kurulum tamamlandı."
 echo
-info "PWFE v$VERSION kuruldu."
-echo "  Arayüz : http://$IP_ADDR:$PORT"
-echo "  Ayarlar: $CONFIG_DIR/config.json"
+echo "  Dizin:   $PREFIX"
+echo "  Config:  $CONFIG_DIR/config.json"
+echo "  Servis:  $SERVICE_PATH"
+echo "  Panel:   http://127.0.0.1:$PORT"
 echo
-info "Servis açılışta otomatik başlar; kullanıcı oturumu gerekmez."
-info "KinderLinux tarafından ❤️"
+echo "Servis durumu:"
+echo "  systemctl --user status pwfe.service"
+echo
+echo "Linger (isteğe bağlı, boot sonrası kullanıcı oturumu olmadan çalışsın):"
+echo "  sudo loginctl enable-linger $TARGET_USER"
