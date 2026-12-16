@@ -458,7 +458,7 @@
             <p data-i18n="settingsDesc" style="font-size: 13px; color: #bdbdbd;">Web paneli üzerinden şifresiz paylaşılan klasör yolları:</p>
             <ul class="dir-list" id="dirList"></ul>
             <div class="add-form">
-                <input type="text" id="newDirInput" placeholder="Örn: /home/kullanici/Paylasim veya C:\Paylasim">
+                <input type="text" id="newDirInput" placeholder="Örn: /home/kullanici/Belgeler">
                 <button class="btn-primary" onclick="addDirectory()" data-i18n="add">Ekle</button>
             </div>
         </div>
@@ -480,13 +480,13 @@
         const translations = {
             tr: {
                 whatsNewHere: "Buradas\u0131n\u0131z",
-                whatsNewHistory: [{"v":"1.0.0","items":["İlk sürüm: Yerel ağdaki klasörlerinizi tarayıcıdan paylaşabilirsiniz."]},{"v":"1.0.1","items":["Ayarlar penceresi daha kullanışlı hale getirildi.","Uygulama açıldığında yenilikleri gösteren pencere eklendi."]},{"v":"1.0.2","items":["Arayüz ve düğmeler büyütüldü.","Sürüm geçmişi artık tüm sürümleri gösteriyor ve bulunduğunuz sürümü işaretliyor.","Uygulama açıldığında güncelleme otomatik kontrol ediliyor."]},{"v": "1.0.3", "items": ["Sürüm geçmişinde en yeni sürüm en üstte gösteriliyor.", "Üst çubuk düzeni iyileştirildi."]}],
+                whatsNewHistory: [{"v":"1.0.0","items":["İlk sürüm: Yerel ağdaki klasörlerinizi tarayıcıdan paylaşabilirsiniz."]},{"v":"1.0.1","items":["Ayarlar penceresi daha kullanışlı hale getirildi.","Uygulama açıldığında yenilikleri gösteren pencere eklendi."]},{"v":"1.0.2","items":["Arayüz ve düğmeler büyütüldü.","Sürüm geçmişi artık tüm sürümleri gösteriyor ve bulunduğunuz sürümü işaretliyor.","Uygulama açıldığında güncelleme otomatik kontrol ediliyor."]},{"v": "1.0.3", "items": ["Sürüm geçmişinde en yeni sürüm en üstte gösteriliyor.", "Üst çubuk düzeni iyileştirildi."]}, {"v": "1.0.4", "items": ["Dizin yolu daha anlaşılır görünüyor; üst klasörlere geri dönmek artık daha sorunsuz.", "Küçük görünüm düzeltmeleri yapıldı."]}],
                 statusChecking: "G\u00fcncelleme kontrol ediliyor...",
                 statusUpToDate: "G\u00fcncelsiniz",
                 statusUpdateAvailable: "Yeni s\u00fcr\u00fcm var",
                 updateApplying: "G\u00fcncelleniyor... L\u00fctfen bekleyin.",
                 settings: "Ayarlar",
-                root: "Ana Dizin",
+                root: "PWFE",
                 name: "Ad",
                 type: "Tür",
                 size: "Boyut",
@@ -511,7 +511,7 @@
                 sortSizeAsc: "Boyut (Küçük > Büyük)",
                 sortType: "Tür",
                 open: "Aç",
-                dirPlaceholder: "Örn: /home/kullanici/Paylasim veya C:\\Paylasim",
+                dirPlaceholder: "Örn: /home/kullanici/Belgeler",
                 loadError: "Klasör yüklenemedi.",
                 saveError: "Ayarlar kaydedilemedi.",
                 previewLoading: "Yükleniyor...",
@@ -536,7 +536,7 @@
             },
             en: {
                 whatsNewHere: "You are here",
-                whatsNewHistory: [{"v":"1.0.0","items":["First release: share your local network folders from the browser."]},{"v":"1.0.1","items":["The settings window was made easier to use.","A window now shows what is new when the app opens."]},{"v":"1.0.2","items":["The interface and buttons were made larger.","Version history now shows all versions and marks your current one.","The app now checks for updates automatically when opened."]},{"v": "1.0.3", "items": ["The newest version is now shown at the top of version history.", "The top bar layout was improved."]}],
+                whatsNewHistory: [{"v":"1.0.0","items":["First release: share your local network folders from the browser."]},{"v":"1.0.1","items":["The settings window was made easier to use.","A window now shows what is new when the app opens."]},{"v":"1.0.2","items":["The interface and buttons were made larger.","Version history now shows all versions and marks your current one.","The app now checks for updates automatically when opened."]},{"v": "1.0.3", "items": ["The newest version is now shown at the top of version history.", "The top bar layout was improved."]}, {"v": "1.0.4", "items": ["Folder paths are clearer, and going back to parent folders works more smoothly.", "Small visual fixes were made."]}],
                 statusChecking: "Checking for updates...",
                 statusUpToDate: "Up to date",
                 statusUpdateAvailable: "Update available",
@@ -544,7 +544,7 @@
                 whatsNewTitle: "What's new in this version",
                 whatsNewClose: "Close",
                 settings: "Settings",
-                root: "Root",
+                root: "PWFE",
                 name: "Name",
                 type: "Type",
                 size: "Size",
@@ -596,7 +596,7 @@
                 whatsNewTitle: "Versionsverlauf",
                 whatsNewClose: "Schlie\u00dfen",
                 whatsNewHere: "Sie sind hier",
-                whatsNewHistory: [{"v":"1.0.0","items":["Erste Version: Teilen Sie Ordner im lokalen Netzwerk über den Browser."]},{"v":"1.0.1","items":["Das Einstellungsfenster ist jetzt komfortabler.","Beim Start zeigt ein Fenster die Neuerungen."]},{"v":"1.0.2","items":["Oberfläche und Schaltflächen wurden vergrößert.","Der Versionsverlauf zeigt jetzt alle Versionen und markiert die aktuelle.","Beim Öffnen prüft die App jetzt automatisch auf Updates."]},{"v": "1.0.3", "items": ["Die neueste Version wird jetzt oben im Versionsverlauf angezeigt.", "Die obere Leiste wurde verbessert."]}],
+                whatsNewHistory: [{"v":"1.0.0","items":["Erste Version: Teilen Sie Ordner im lokalen Netzwerk über den Browser."]},{"v":"1.0.1","items":["Das Einstellungsfenster ist jetzt komfortabler.","Beim Start zeigt ein Fenster die Neuerungen."]},{"v":"1.0.2","items":["Oberfläche und Schaltflächen wurden vergrößert.","Der Versionsverlauf zeigt jetzt alle Versionen und markiert die aktuelle.","Beim Öffnen prüft die App jetzt automatisch auf Updates."]},{"v": "1.0.3", "items": ["Die neueste Version wird jetzt oben im Versionsverlauf angezeigt.", "Die obere Leiste wurde verbessert."]}, {"v": "1.0.4", "items": ["Ordnerpfade sind klarer, und das Zurückgehen zu übergeordneten Ordnern funktioniert besser.", "Kleine Darstellungsprobleme wurden behoben."]}],
                 statusChecking: "Suche nach Updates...",
                 statusUpToDate: "Aktuell",
                 statusUpdateAvailable: "Update verf\u00fcgbar",
@@ -720,7 +720,7 @@
             bc.innerHTML = '';
 
             const rootBtn = document.createElement('button');
-            rootBtn.textContent = '🏠 ' + translations[currentLang].root;
+            rootBtn.textContent = translations[currentLang].root;
             rootBtn.addEventListener('click', () => loadFiles(''));
             bc.appendChild(rootBtn);
 

@@ -151,6 +151,106 @@ func handleSaveConfig(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(currentConfig)
 }
 
+func cleanListPath(p string) string {
+	p = strings.TrimSpace(p)
+	if p == "" {
+		return ""
+	}
+	p = strings.ReplaceAll(p, "\\", "/")
+	cleaned := filepath.ToSlash(filepath.Clean(filepath.FromSlash(p)))
+	// filepath.Clean("." ) -> "."
+	return cleaned
+}
+
+func isPathWithin(parent, child string) bool {
+	parent = cleanListPath(parent)
+	child = cleanListPath(child)
+	if parent == "" || child == "" {
+		return false
+	}
+	pCmp, cCmp := parent, child
+	if runtime.GOOS == "windows" {
+		pCmp = strings.ToLower(pCmp)
+		cCmp = strings.ToLower(cCmp)
+	}
+	if pCmp == cCmp {
+		return true
+	}
+	prefix := pCmp
+	if !strings.HasSuffix(prefix, "/") {
+		prefix += "/"
+	}
+	return strings.HasPrefix(cCmp, prefix)
+}
+
+func virtualSharedChildren(dirPath string) ([]map[string]interface{}, bool) {
+	base := cleanListPath(dirPath)
+	if base == "" || base == "." {
+		return nil, false
+	}
+	seen := map[string]bool{}
+	var items []map[string]interface{}
+	for _, d := range currentConfig.Directories {
+		sd := cleanListPath(d)
+		if sd == "" || sd == "." {
+			continue
+		}
+		baseCmp, sdCmp := base, sd
+		if runtime.GOOS == "windows" {
+			baseCmp = strings.ToLower(baseCmp)
+			sdCmp = strings.ToLower(sdCmp)
+		}
+		prefix := baseCmp
+		if !strings.HasSuffix(prefix, "/") {
+			prefix += "/"
+		}
+		if !strings.HasPrefix(sdCmp, prefix) {
+			continue
+		}
+		rest := sd[len(prefix):]
+		if rest == "" {
+			continue
+		}
+		seg := strings.SplitN(rest, "/", 2)[0]
+		if seg == "" {
+			continue
+		}
+		childPath := base
+		if !strings.HasSuffix(childPath, "/") {
+			childPath += "/"
+		}
+		childPath += seg
+		key := childPath
+		if runtime.GOOS == "windows" {
+			key = strings.ToLower(key)
+		}
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		info, err := os.Stat(filepath.FromSlash(childPath))
+		modTime := ""
+		if err == nil {
+			modTime = info.ModTime().Format(time.RFC3339)
+		}
+		items = append(items, map[string]interface{}{
+			"name":    seg,
+			"path":    childPath,
+			"size":    int64(0),
+			"modTime": modTime,
+			"isDir":   true,
+			"ext":     "Folder",
+		})
+	}
+	if len(items) == 0 {
+		return nil, false
+	}
+	sort.Slice(items, func(i, j int) bool {
+		return strings.ToLower(items[i]["name"].(string)) < strings.ToLower(items[j]["name"].(string))
+	})
+	return items, true
+}
+
 func handleListFiles(w http.ResponseWriter, r *http.Request) {
 	dirPath := r.URL.Query().Get("dir")
 
@@ -183,6 +283,11 @@ func handleListFiles(w http.ResponseWriter, r *http.Request) {
 	decodedPath := dirPath
 
 	if !isAllowedPath(decodedPath) {
+		if items, ok := virtualSharedChildren(decodedPath); ok {
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(items)
+			return
+		}
 		http.Error(w, "Access denied: Path not in allowed list", http.StatusForbidden)
 		return
 	}
