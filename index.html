@@ -1,3273 +1,941 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="tr">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#efeae0">
-  <meta name="description" content="Panda Web File Explorer — Yerel ağında çalışan, hafif ve kendi kendine yeten bir dosya gezgini.">
-  <title>Panda Web File Explorer — KinderLinux</title>
-  <script>
-    document.documentElement.classList.add("js");
-    try {
-      var savedTheme = localStorage.getItem("pwfe-theme");
-      var initialTheme = savedTheme || "dark";
-      document.documentElement.dataset.theme = initialTheme;
-    } catch (error) {
-      document.documentElement.dataset.theme = "light";
-    }
-  </script>
-
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..900;1,9..144,400..900&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="PWFE, yerel ağınızdaki klasörleri tarayıcıdan gezmenizi ve dosya indirmenizi sağlayan hafif, açık kaynak bir araçtır." />
+  <title>PWFE — Panda Web File Explorer</title>
   <style>
     :root {
-      --paper: #efeae0;
-      --paper-raised: #f8f5ed;
-      --paper-sunken: #e6dfd1;
-      --ink: #171a14;
-      --ink-soft: #4f5448;
-      --ink-faint: #777c6e;
-      --line: #c9c2b2;
-      --line-strong: #171a14;
-      --moss: #1e4a2e;
-      --moss-light: #2e6b43;
-      --acid: #d7f26b;
-      --acid-soft: #e9f9ac;
-      --clay: #b64a2c;
-      --moss-solid: #1e4a2e;
-      --invert-bg: #171a14;
-      --invert-fg: #efeae0;
-      --on-acid: #171a14;
-      --terminal: #10130e;
-      --terminal-fg: #dfe9d6;
-      --terminal-dim: #7e8b78;
-
-      --serif: "Fraunces", Georgia, "Times New Roman", serif;
-      --sans: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
-      --mono: "IBM Plex Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
-
-      --page: min(1240px, calc(100vw - 64px));
-      --radius: 2px;
-      --ease: cubic-bezier(.22, .61, .36, 1);
+      --bg: #121212;
+      --bg-elev: #1a1a1a;
+      --panel: #1e1e1e;
+      --panel-2: #252525;
+      --panel-3: #2b2b2b;
+      --line: #3a3a3a;
+      --line-soft: #333333;
+      --text: #f5f5f5;
+      --muted: #bdbdbd;
+      --muted-2: #999999;
+      --blue: #0066cc;
+      --blue-hover: #004fb3;
+      --link: #66b2ff;
+      --green: #218838;
+      --green-hover: #17692b;
+      --danger: #dc3545;
+      --radius: 4px;
+      --max: 1120px;
     }
 
-    *,
-    *::before,
-    *::after { box-sizing: border-box; }
-
-    html {
-      scroll-behavior: smooth;
-      scroll-padding-top: 96px;
-    }
-
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
     body {
       margin: 0;
-      background: var(--paper);
-      color: var(--ink);
-      font-family: var(--sans);
-      font-size: 16px;
+      font-family: Arial, Helvetica, sans-serif;
+      background: var(--bg);
+      color: var(--text);
       line-height: 1.6;
       -webkit-font-smoothing: antialiased;
-      overflow-x: hidden;
     }
+    a { color: inherit; text-decoration: none; }
+    p, h1, h2, h3, ul, pre, figure { margin: 0; }
+    ul { padding: 0; list-style: none; }
+    button { font: inherit; color: inherit; background: none; border: none; padding: 0; cursor: pointer; }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 
-    body::after {
-      content: "";
-      position: fixed;
-      inset: 0;
-      z-index: 200;
-      pointer-events: none;
-      opacity: .035;
-      mix-blend-mode: multiply;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");
+    .container {
+      width: min(100% - 80px, 1680px);
+      margin-inline: auto;
     }
-
-    ::selection {
-      background: var(--acid);
-      color: var(--on-acid);
-    }
-
-    a { color: inherit; }
-
-    img, svg { display: block; }
-
-    button, input, select { font: inherit; color: inherit; }
-
-    a:focus-visible,
-    button:focus-visible,
-    select:focus-visible,
-    input:focus-visible {
-      outline: 3px solid var(--moss-light);
-      outline-offset: 3px;
-    }
-
     .skip-link {
-      position: absolute;
-      left: 16px;
-      top: -100px;
-      z-index: 300;
-      padding: 10px 16px;
-      background: var(--invert-bg);
-      color: var(--invert-fg);
-      font-family: var(--mono);
-      font-size: 12px;
-      text-decoration: none;
+      position: absolute; left: -9999px; top: auto;
+      background: var(--blue); color: #fff; padding: 10px 14px; border-radius: 4px; z-index: 1000;
     }
-    .skip-link:focus { top: 12px; }
+    .skip-link:focus { left: 12px; top: 12px; }
 
-    .page {
-      width: var(--page);
-      margin-inline: auto;
-    }
-
-    .mono {
-      font-family: var(--mono);
-      font-size: 12px;
-      letter-spacing: .01em;
-    }
-
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
-    }
-
-    .eyebrow {
-      display: flex;
+    /* Buttons */
+    .btn {
+      display: inline-flex;
       align-items: center;
-      gap: 9px;
-      margin: 0;
-      font-family: var(--mono);
-      font-size: 11px;
-      font-weight: 500;
-      letter-spacing: .16em;
-      text-transform: uppercase;
-      color: var(--moss);
+      justify-content: center;
+      gap: 8px;
+      min-height: 40px;
+      padding: 8px 16px;
+      border-radius: 4px;
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: background-color 0.18s ease, border-color 0.18s ease;
     }
-
-    .eyebrow::before {
-      content: "";
-      width: 9px;
-      height: 9px;
-      flex: 0 0 auto;
-      background: var(--acid);
-      border: 1px solid var(--ink);
-      transform: rotate(45deg);
+    .btn:hover { background: #333; }
+    .btn:focus-visible, a:focus-visible, button:focus-visible, input:focus-visible {
+      outline: 2px solid var(--link);
+      outline-offset: 2px;
     }
-
-    .topline {
-      background: var(--invert-bg);
-      color: var(--invert-fg);
-      font-family: var(--mono);
-      font-size: 10px;
-      letter-spacing: .14em;
-      text-transform: uppercase;
+    .btn-primary {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #fff;
     }
+    .btn-primary:hover { background: var(--blue-hover); border-color: var(--blue-hover); }
+    .btn-ghost {
+      background: transparent;
+      border-color: #555;
+      color: var(--text);
+    }
+    .btn-ghost:hover { background: #252525; }
 
-    .topline__inner {
-      width: var(--page);
-      margin-inline: auto;
-      min-height: 30px;
+    /* Header */
+    .site-header {
+      background: #000;
+      border-bottom: 1px solid #222;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+    .nav {
+      min-height: 64px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 20px;
-      padding: 4px 0;
+      padding: 10px 0;
+      flex-wrap: wrap;
     }
-
-    .topline__inner span:last-child { color: #aeb4a5; }
-
-    .site-header {
-      position: sticky;
-      top: 0;
-      z-index: 100;
-      border-bottom: 1px solid var(--line-strong);
-      background: rgba(239, 234, 224, .92);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-    }
-
-    .site-header__inner {
-      width: var(--page);
-      margin-inline: auto;
-      min-height: 72px;
-      display: flex;
-      align-items: center;
-      gap: 26px;
-    }
-
     .brand {
       display: inline-flex;
-      align-items: center;
-      gap: 11px;
-      text-decoration: none;
-      flex: 0 0 auto;
-    }
-
-    .brand__mark {
-      width: 34px;
-      height: 30px;
-      color: var(--moss);
-      transition: transform .35s var(--ease);
-    }
-
-    .brand:hover .brand__mark { transform: rotate(-6deg) translateY(-1px); }
-
-    .brand__name {
-      font-family: var(--serif);
-      font-size: 25px;
-      font-weight: 800;
-      letter-spacing: -.045em;
-      line-height: 1;
-    }
-
-    .brand__sub {
-      display: block;
-      margin-top: 4px;
-      font-family: var(--mono);
-      font-size: 8px;
-      font-weight: 500;
-      letter-spacing: .17em;
-      text-transform: uppercase;
-      color: var(--ink-soft);
-    }
-
-    .version-stamp {
-      margin-left: 4px;
-      padding: 5px 8px 4px;
-      border: 1px solid var(--ink);
-      font-family: var(--mono);
-      font-size: 9px;
-      font-weight: 600;
-      letter-spacing: .08em;
-      line-height: 1;
-      transform: rotate(-3deg);
-      background: var(--acid-soft);
-      white-space: nowrap;
-    }
-
-    .site-nav {
-      display: flex;
-      align-items: center;
-      gap: 26px;
-      margin-left: 22px;
-    }
-
-    .site-nav a {
-      position: relative;
-      padding: 8px 0;
-      font-family: var(--mono);
-      font-size: 11px;
-      letter-spacing: .08em;
-      text-transform: uppercase;
-      text-decoration: none;
-      white-space: nowrap;
-    }
-
-    .site-nav a::after {
-      content: "";
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: 3px;
-      height: 3px;
-      background: var(--acid);
-      transform: scaleX(0);
-      transform-origin: left;
-      transition: transform .25s var(--ease);
-    }
-
-    .site-nav a:hover::after,
-    .site-nav a:focus-visible::after { transform: scaleX(1); }
-
-    .header-tools {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin-left: auto;
-    }
-
-    .lang-wrap {
-      position: relative;
-      display: flex;
-      align-items: center;
-    }
-
-    .lang-wrap svg {
-      position: absolute;
-      left: 9px;
-      width: 13px;
-      height: 13px;
-      pointer-events: none;
-      color: var(--ink-soft);
-    }
-
-    .lang-select {
-      appearance: none;
-      -webkit-appearance: none;
-      padding: 9px 25px 9px 27px;
-      border: 1px solid var(--line-strong);
-      border-radius: 0;
-      background: transparent;
-      font-family: var(--mono);
-      font-size: 10px;
-      font-weight: 500;
-      letter-spacing: .06em;
-      cursor: pointer;
-    }
-
-    .lang-select:hover { background: var(--acid-soft); }
-
-    .theme-toggle {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 36px;
-      height: 36px;
-      flex: 0 0 auto;
-      padding: 0;
-      border: 1px solid var(--line-strong);
-      background: transparent;
-      cursor: pointer;
-      transition: background .2s var(--ease), color .2s var(--ease);
-    }
-
-    .theme-toggle:hover { background: var(--acid-soft); }
-    .theme-toggle svg { width: 15px; height: 15px; }
-    .theme-toggle .icon-sun { display: none; }
-    html[data-theme="dark"] .theme-toggle .icon-sun { display: block; }
-    html[data-theme="dark"] .theme-toggle .icon-moon { display: none; }
-
-    .star-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 10px 14px;
-      background: var(--invert-bg);
-      color: var(--invert-fg);
-      border: 1px solid var(--ink);
-      font-family: var(--mono);
-      font-size: 10px;
-      font-weight: 500;
-      letter-spacing: .06em;
-      text-transform: uppercase;
-      text-decoration: none;
-      white-space: nowrap;
-      transition: background .2s var(--ease), color .2s var(--ease), transform .2s var(--ease);
-    }
-
-    .star-link:hover {
-      background: var(--moss-solid);
-      transform: translateY(-1px);
-    }
-
-    .star-link .star-glyph { color: var(--acid); font-size: 13px; line-height: 1; }
-    .star-link .star-count { font-variant-numeric: tabular-nums; }
-
-    .hero {
-      position: relative;
-      padding: 72px 0 80px;
-      overflow: clip;
-    }
-
-    .hero::before {
-      content: "";
-      position: absolute;
-      top: 34px;
-      right: -140px;
-      width: 540px;
-      height: 540px;
-      border: 1px solid var(--line);
-      border-radius: 50%;
-      pointer-events: none;
-      opacity: .55;
-    }
-
-    .hero::after {
-      content: "";
-      position: absolute;
-      top: 150px;
-      right: -40px;
-      width: 290px;
-      height: 290px;
-      border: 1px dashed var(--line);
-      border-radius: 50%;
-      pointer-events: none;
-      opacity: .7;
-    }
-
-    .hero__grid {
-      position: relative;
-      z-index: 1;
-      display: grid;
-      grid-template-columns: minmax(0, 1.02fr) minmax(0, .98fr);
-      align-items: center;
-      gap: clamp(32px, 5vw, 72px);
-    }
-
-    .hero__copy { max-width: 610px; }
-
-    .hero h1 {
-      margin: 20px 0 22px;
-      font-family: var(--serif);
-      font-size: clamp(3.2rem, 6.5vw, 6.1rem);
-      font-weight: 800;
-      line-height: .94;
-      letter-spacing: -.045em;
-      text-wrap: balance;
-    }
-
-    html[lang="de"] .hero h1 {
-      font-size: clamp(2.9rem, 5.5vw, 5.2rem);
-      letter-spacing: -.05em;
-    }
-
-    .hero h1 .mark {
-      position: relative;
-      display: inline-block;
-      font-style: italic;
-      font-variation-settings: "SOFT" 20, "WONK" 1;
-      padding: 0 .06em;
-      z-index: 0;
-    }
-
-    .hero h1 .mark::before {
-      content: "";
-      position: absolute;
-      left: -.02em;
-      right: -.04em;
-      bottom: .06em;
-      height: .46em;
-      background: var(--acid);
-      transform: rotate(-1.2deg) skewX(-4deg);
-      z-index: -1;
-    }
-
-    .hero__text {
-      margin: 0;
-      max-width: 46ch;
-      color: var(--ink-soft);
-      font-size: 17px;
-      line-height: 1.65;
-    }
-
-    .hero__actions {
-      display: flex;
-      align-items: center;
-      gap: 24px;
-      flex-wrap: wrap;
-      margin-top: 32px;
-    }
-
-    .button {
-      position: relative;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 12px;
-      min-height: 50px;
-      padding: 13px 19px;
-      border: 1px solid var(--ink);
-      background: var(--invert-bg);
-      color: var(--invert-fg);
-      font-family: var(--mono);
-      font-size: 11px;
-      font-weight: 500;
-      letter-spacing: .1em;
-      text-transform: uppercase;
-      text-decoration: none;
-      box-shadow: 4px 4px 0 var(--acid);
-      transition: transform .2s var(--ease), box-shadow .2s var(--ease), background .2s var(--ease);
-    }
-
-    .button:hover {
-      transform: translate(-2px, -2px);
-      box-shadow: 7px 7px 0 var(--acid);
-      background: var(--moss-solid);
-    }
-
-    .button:active {
-      transform: translate(2px, 2px);
-      box-shadow: 1px 1px 0 var(--acid);
-    }
-
-    .button .arrow {
-      font-size: 14px;
-      line-height: 1;
-      color: var(--acid);
-      transition: transform .2s var(--ease);
-    }
-
-    .button:hover .arrow { transform: translateY(2px); }
-
-    .button--ghost {
-      min-height: 48px;
-      padding: 12px 2px;
-      border: 0;
-      border-bottom: 1px solid var(--ink);
-      background: transparent;
-      color: var(--ink);
-      box-shadow: none;
-      font-weight: 500;
-    }
-
-    .button--ghost:hover {
-      transform: none;
-      box-shadow: none;
-      background: transparent;
-      color: var(--moss);
-      border-bottom-color: var(--moss);
-    }
-
-    .button--ghost .arrow { color: var(--moss); }
-    .button--ghost:hover .arrow { transform: translate(2px, -2px); }
-
-    .hero__meta {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px 0;
-      margin: 34px 0 0;
-      padding: 0;
-      list-style: none;
-      font-family: var(--mono);
-      font-size: 9.5px;
-      letter-spacing: .07em;
-      text-transform: uppercase;
-      color: var(--ink-soft);
-    }
-
-    .hero__meta li {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .hero__meta li + li::before {
-      content: "/";
-      margin: 0 11px;
-      color: var(--line);
-    }
-
-    .hero__meta b {
-      color: var(--ink);
-      font-weight: 600;
-    }
-
-    .hero__visual {
-      position: relative;
-      min-width: 0;
-      padding: 14px 8px 20px 0;
-    }
-    .explorer {
-      position: relative;
-      z-index: 1;
-      background: var(--paper-raised);
-      border: 1px solid var(--ink);
-      box-shadow: 12px 12px 0 rgba(30, 74, 46, .13);
-      transform: rotate(.4deg);
-    }
-
-    .explorer::before {
-      content: "";
-      position: absolute;
-      inset: -1.5px;
-      z-index: 3;
-      border-radius: 2px;
-      padding: 1.5px;
-      background: conic-gradient(from var(--shine, 0deg), transparent 0deg 278deg, var(--acid) 318deg, var(--moss-light) 344deg, transparent 360deg);
-      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-      -webkit-mask-composite: xor;
-      mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-      mask-composite: exclude;
-      animation: shine 9s linear infinite;
-      pointer-events: none;
-    }
-
-    @property --shine {
-      syntax: "<angle>";
-      initial-value: 0deg;
-      inherits: false;
-    }
-
-    @keyframes shine {
-      to { --shine: 360deg; }
-    }
-
-    .explorer__tabs {
-      display: flex;
-      align-items: flex-end;
-      gap: 4px;
-      padding-left: 18px;
-      margin-top: -27px;
-    }
-
-    .explorer__tab {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      padding: 6px 14px 5px;
-      border: 1px solid var(--ink);
-      border-bottom: 0;
-      background: var(--paper-sunken);
-      color: var(--ink-soft);
-      font-family: var(--mono);
-      font-size: 9px;
-      letter-spacing: .06em;
-      line-height: 1;
-      white-space: nowrap;
-    }
-
-    .explorer__tab--active {
-      background: var(--moss-solid);
-      color: var(--invert-fg);
-      padding-top: 8px;
-      padding-bottom: 6px;
-    }
-
-    .explorer__tab--active::before {
-      content: "";
-      width: 5px;
-      height: 5px;
-      border-radius: 50%;
-      background: var(--acid);
-    }
-
-    .explorer__bar {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 10px 12px;
-      background: var(--paper-sunken);
-      border-bottom: 1px solid var(--ink);
-    }
-
-    .traffic {
-      display: flex;
-      gap: 5px;
-      flex: 0 0 auto;
-    }
-
-    .traffic i {
-      width: 8px;
-      height: 8px;
-      border: 1px solid var(--ink);
-      border-radius: 50%;
-      background: var(--paper-raised);
-    }
-    .traffic i:nth-child(1) { background: var(--clay); }
-    .traffic i:nth-child(2) { background: var(--acid); }
-    .traffic i:nth-child(3) { background: var(--moss-light); }
-
-    .address {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 5px 9px;
-      background: var(--paper-raised);
-      border: 1px solid var(--line);
-      font-family: var(--mono);
-      font-size: 9px;
-      color: var(--ink-soft);
-      white-space: nowrap;
-      overflow: hidden;
-    }
-
-    .address svg { width: 10px; height: 10px; flex: 0 0 auto; color: var(--moss); }
-
-    .explorer__body {
-      display: grid;
-      grid-template-columns: 36% 64%;
-      min-height: 330px;
-    }
-
-    .explorer__side {
-      padding: 14px 11px;
-      border-right: 1px solid var(--line);
-      background: #eae4d7;
-    }
-
-    .side-label {
-      margin: 0 0 10px 6px;
-      font-family: var(--mono);
-      font-size: 8px;
-      letter-spacing: .14em;
-      text-transform: uppercase;
-      color: var(--ink-faint);
-    }
-
-    .folder-list {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      display: grid;
+      flex-direction: column;
       gap: 2px;
-    }
-
-    .folder-list li {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 7px 7px;
-      border: 1px solid transparent;
-      font-family: var(--mono);
-      font-size: 9.5px;
-      color: var(--ink-soft);
-    }
-
-    .folder-list svg { width: 12px; height: 11px; flex: 0 0 auto; }
-
-    .folder-list li.is-active {
-      background: var(--acid);
-      border-color: var(--ink);
-      color: var(--ink);
-      font-weight: 600;
-      box-shadow: 2px 2px 0 rgba(23, 26, 20, .18);
-    }
-
-    .folder-list .count {
-      margin-left: auto;
-      font-size: 8px;
-      color: var(--ink-faint);
-    }
-
-    .folder-list li.is-active .count { color: var(--moss); }
-
-    .explorer__main {
       min-width: 0;
-      background: var(--paper-raised);
-      display: flex;
-      flex-direction: column;
     }
-
-    .main-top {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 11px 13px;
-      border-bottom: 1px solid var(--line);
-    }
-
-    .crumbs {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      min-width: 0;
-      font-family: var(--mono);
-      font-size: 8.5px;
-      color: var(--ink-faint);
-      white-space: nowrap;
-      overflow: hidden;
-    }
-
-    .crumbs b { color: var(--ink); font-weight: 600; }
-    .crumbs span { color: var(--line); }
-
-    .fake-search {
-      margin-left: auto;
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      padding: 4px 7px;
-      border: 1px solid var(--line);
-      font-family: var(--mono);
-      font-size: 8px;
-      color: var(--ink-faint);
-      white-space: nowrap;
-    }
-
-    .fake-search svg { width: 8px; height: 8px; }
-
-    .file-table {
-      width: 100%;
-      border-collapse: collapse;
-      table-layout: fixed;
-      font-family: var(--mono);
-      font-size: 8.5px;
-    }
-
-    .file-table th:nth-child(1) { width: 41%; }
-    .file-table th:nth-child(2) { width: 15%; }
-    .file-table th:nth-child(3) { width: 20%; }
-    .file-table th:nth-child(4) { width: 17%; }
-    .file-table th:nth-child(5) { width: 7%; }
-
-    .file-table th {
-      padding: 8px 7px;
-      text-align: left;
-      font-size: 7px;
-      font-weight: 500;
-      letter-spacing: .1em;
-      text-transform: uppercase;
-      color: var(--ink-faint);
-      border-bottom: 1px solid var(--line);
-      white-space: nowrap;
-    }
-
-    .file-table td {
-      padding: 8px 7px;
-      border-bottom: 1px solid #ddd6c8;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .file-table tbody tr { transition: background .15s linear; }
-    .file-table tbody tr:hover { background: var(--acid-soft); }
-
-    .file-name {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      max-width: 175px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .ftype {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 21px;
-      height: 21px;
-      flex: 0 0 auto;
-      border: 1px solid var(--ink);
-      background: var(--paper);
-      font-size: 6.5px;
-      font-weight: 600;
-      letter-spacing: .02em;
-    }
-
-    .ftype--pdf { background: #f2cec2; }
-    .ftype--odt { background: #cfd9f0; }
-    .ftype--jpg { background: var(--acid); }
-    .ftype--md { background: #ddd6c8; }
-    .ftype--mkv { background: #d6c9e8; }
-
-    .file-table .num { text-align: right; font-variant-numeric: tabular-nums; }
-    .file-table .muted { color: var(--ink-faint); }
-
-    .download-dot {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 17px;
-      height: 17px;
-      border: 1px solid var(--line);
-      color: var(--moss);
-    }
-    .download-dot svg { width: 8px; height: 8px; }
-
-    .explorer__foot {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-top: auto;
-      padding: 7px 12px;
-      border-top: 1px solid var(--line);
-      background: var(--paper-sunken);
-      font-family: var(--mono);
-      font-size: 8px;
-      color: var(--ink-faint);
-    }
-
-    .status-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--moss-light);
-      box-shadow: 0 0 0 0 rgba(46, 107, 67, .45);
-      animation: pulse 2.4s infinite;
-    }
-
-    @keyframes pulse {
-      0% { box-shadow: 0 0 0 0 rgba(46, 107, 67, .4); }
-      70% { box-shadow: 0 0 0 6px rgba(46, 107, 67, 0); }
-      100% { box-shadow: 0 0 0 0 rgba(46, 107, 67, 0); }
-    }
-
-    .explorer__foot .foot-right { margin-left: auto; }
-
-    .note {
-      position: absolute;
-      left: -22px;
-      bottom: -34px;
-      z-index: 2;
-      width: 178px;
-      padding: 11px 12px 10px;
-      background: #fbf6cf;
-      border: 1px solid var(--ink);
-      box-shadow: 3px 3px 0 var(--ink);
-      font-family: var(--mono);
-      font-size: 8.5px;
-      line-height: 1.55;
-      color: var(--ink);
-      transform: rotate(-4deg);
-    }
-
-    .note::before {
-      content: "";
-      position: absolute;
-      top: -8px;
-      left: 56px;
-      width: 52px;
-      height: 14px;
-      background: rgba(215, 242, 107, .75);
-      border-left: 1px solid rgba(23, 26, 20, .15);
-      border-right: 1px solid rgba(23, 26, 20, .15);
-      transform: rotate(2deg);
-    }
-
-    .note b { display: block; margin-bottom: 2px; font-weight: 600; }
-    .note span { color: var(--ink-soft); }
-
-    .marquee {
-      position: relative;
-      z-index: 2;
-      overflow: hidden;
-      background: var(--invert-bg);
-      color: var(--acid);
-      border-top: 1px solid var(--invert-bg);
-      border-bottom: 1px solid var(--invert-bg);
-      transform: rotate(-.6deg) scale(1.02);
-      margin: 10px 0 0;
-    }
-
-    .marquee__track {
-      display: flex;
-      width: max-content;
-      animation: marquee 34s linear infinite;
-    }
-
-    .marquee__group {
-      display: flex;
-      align-items: center;
-      flex: 0 0 auto;
-      padding: 11px 0;
-    }
-
-    .marquee__group span {
-      display: inline-flex;
-      align-items: center;
-      gap: 18px;
-      padding: 0 18px;
-      font-family: var(--mono);
-      font-size: 10px;
-      font-weight: 500;
-      letter-spacing: .17em;
-      text-transform: uppercase;
-      white-space: nowrap;
-    }
-
-    .marquee__group span::after {
-      content: "✳";
-      color: #5d6655;
-      font-size: 12px;
-      letter-spacing: 0;
-    }
-
-    @keyframes marquee {
-      from { transform: translateX(0); }
-      to { transform: translateX(-50%); }
-    }
-    .section {
-      padding: 88px 0;
-    }
-
-    .section-head {
-      display: grid;
-      grid-template-columns: minmax(0, 1.25fr) minmax(0, .75fr);
-      align-items: end;
-      gap: 40px;
-      margin-bottom: 36px;
-    }
-
-    .section-head h2 {
-      margin: 14px 0 0;
-      font-family: var(--serif);
-      font-size: clamp(2.5rem, 4.6vw, 4.1rem);
-      font-weight: 800;
-      line-height: .98;
-      letter-spacing: -.045em;
-      text-wrap: balance;
-    }
-
-    .section-head h2 em {
-      font-style: italic;
-      font-variation-settings: "SOFT" 20, "WONK" 1;
-    }
-
-    .section-head__aside {
-      margin: 0;
-      padding-left: 18px;
-      border-left: 2px solid var(--ink);
-      color: var(--ink-soft);
-      font-size: 14.5px;
-      line-height: 1.6;
-      max-width: 38ch;
-    }
-
-    .bento {
-      display: grid;
-      grid-template-columns: repeat(12, minmax(0, 1fr));
-      gap: 14px;
-    }
-
-    .card {
-      position: relative;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-      min-height: 250px;
-      padding: 22px 22px 20px;
-      border: 1px solid var(--ink);
-      background: var(--paper-raised);
-      isolation: isolate;
-      transition: border-color .25s var(--ease), box-shadow .25s var(--ease), transform .25s var(--ease);
-    }
-
-    .card:hover {
-      border-color: var(--moss);
-      box-shadow: 6px 6px 0 rgba(30, 74, 46, .14);
-      transform: translateY(-2px);
-    }
-
-    .card::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      z-index: -1;
-      opacity: 0;
-      background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgba(215, 242, 107, .5), transparent 68%);
-      transition: opacity .3s var(--ease);
-      pointer-events: none;
-    }
-
-    .card:hover::before { opacity: 1; }
-
-    .card--7 { grid-column: span 7; }
-    .card--5 { grid-column: span 5; }
-    .card--6 { grid-column: span 6; }
-
-    .card__top {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 16px;
-      margin-bottom: 16px;
-    }
-
-    .card__icon {
-      width: 30px;
-      height: 30px;
-      color: var(--moss);
-      flex: 0 0 auto;
-    }
-
-    .card__num {
-      font-family: var(--mono);
-      font-size: 9px;
-      letter-spacing: .1em;
-      color: var(--ink-faint);
-      padding-top: 4px;
-    }
-
-    .card h3 {
-      margin: 0 0 7px;
-      font-family: var(--serif);
-      font-size: 23px;
+    .brand-name {
+      font-size: 20px;
       font-weight: 700;
-      line-height: 1.1;
-      letter-spacing: -.02em;
+      line-height: 1.2;
+      color: #f5f5f5;
+      letter-spacing: 0.01em;
     }
-
-    .card p {
-      margin: 0;
-      max-width: 42ch;
-      color: var(--ink-soft);
-      font-size: 14.2px;
-      line-height: 1.6;
-    }
-
-    .card__visual {
-      margin-top: auto;
-      padding-top: 20px;
-    }
-
-    .card-stats {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 1px;
-      border: 1px solid var(--ink);
-      background: var(--ink);
-    }
-
-    .card-stat {
-      background: var(--paper);
-      padding: 13px 14px 11px;
-    }
-
-    .card-stat strong {
-      display: block;
-      font-family: var(--mono);
-      font-size: 34px;
-      font-weight: 500;
-      line-height: 1;
-      letter-spacing: -.04em;
-    }
-
-    .card-stat span {
-      display: block;
-      margin-top: 6px;
-      font-family: var(--mono);
-      font-size: 8px;
-      letter-spacing: .1em;
-      text-transform: uppercase;
-      color: var(--ink-faint);
-    }
-
-    .mini-folders {
-      border: 1px solid var(--line);
-      background: var(--paper);
-      font-family: var(--mono);
-      font-size: 9px;
-    }
-
-    .mini-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 8px 10px;
-      border-bottom: 1px solid var(--line);
-    }
-    .mini-row:last-child { border-bottom: 0; }
-
-    .mini-row svg { width: 12px; height: 11px; color: var(--moss); }
-
-    .mini-check {
-      margin-left: auto;
-      width: 12px;
-      height: 12px;
-      border: 1px solid var(--ink);
-      background: var(--acid);
-      position: relative;
-    }
-
-    .mini-check::after {
-      content: "";
-      position: absolute;
-      left: 3px;
-      top: 1px;
-      width: 3px;
-      height: 6px;
-      border-right: 1.5px solid var(--ink);
-      border-bottom: 1.5px solid var(--ink);
-      transform: rotate(40deg);
-    }
-
-    .mini-files {
-      display: grid;
-      gap: 5px;
-      font-family: var(--mono);
-      font-size: 9px;
-    }
-
-    .mini-file {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 7px 9px;
-      border: 1px solid var(--line);
-      background: var(--paper);
-    }
-
-    .mini-file .ftype { width: 18px; height: 18px; font-size: 6px; }
-
-    .mini-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-    .mini-file .dl {
-      margin-left: auto;
-      color: var(--moss);
+    .brand-sub {
       font-size: 12px;
-      line-height: 1;
+      color: #bdbdbd;
     }
-
-    .card--dark {
-      background: var(--invert-bg);
-      border-color: var(--invert-bg);
-      color: var(--invert-fg);
-    }
-
-    .card--dark:hover { border-color: var(--acid); box-shadow: 6px 6px 0 rgba(215, 242, 107, .22); }
-
-    .card--dark::before {
-      background: radial-gradient(280px circle at var(--mx, 50%) var(--my, 50%), rgba(215, 242, 107, .16), transparent 68%);
-    }
-
-    .card--dark .card__num { color: #89917f; }
-    .card--dark h3 { color: var(--invert-fg); }
-    .card--dark p { color: #aab1a1; }
-    .card--dark .card__icon { color: var(--acid); }
-
-    .pipeline {
-      display: grid;
-      gap: 0;
-      font-family: var(--mono);
-      font-size: 9px;
-      border-top: 1px solid #3a4035;
-    }
-
-    .pipe-step {
+    .nav-right {
       display: flex;
       align-items: center;
-      gap: 10px;
-      padding: 8px 0;
-      border-bottom: 1px solid #2c3128;
-      color: #8f9786;
-    }
-
-    .pipe-step:last-child { border-bottom: 0; }
-
-    .pipe-step i {
-      width: 13px;
-      height: 13px;
-      flex: 0 0 auto;
-      border: 1px solid #4d5548;
-      border-radius: 50%;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-style: normal;
-      font-size: 7px;
-    }
-
-    .pipe-step.is-done i { background: var(--moss-light); border-color: var(--moss-light); color: var(--invert-fg); }
-    .pipe-step.is-active { color: var(--acid); }
-    .pipe-step.is-active i {
-      border-color: var(--acid);
-      color: var(--acid);
-      box-shadow: 0 0 0 0 rgba(215, 242, 107, .4);
-      animation: pulse-acid 1.8s infinite;
-    }
-    .pipe-step.is-active i::after { content: "›"; }
-    .pipe-step.is-done i::after { content: "✓"; }
-
-    @keyframes pulse-acid {
-      0% { box-shadow: 0 0 0 0 rgba(215, 242, 107, .35); }
-      70% { box-shadow: 0 0 0 5px rgba(215, 242, 107, 0); }
-      100% { box-shadow: 0 0 0 0 rgba(215, 242, 107, 0); }
-    }
-
-    .pipe-step .right { margin-left: auto; font-size: 8px; color: #6b7463; }
-    .pipe-step.is-active .right { color: var(--acid); }
-
-    .lang-chips {
-      display: flex;
+      gap: 14px;
       flex-wrap: wrap;
-      gap: 6px;
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .nav-links a {
+      font-size: 14px;
+      color: #d6d6d6;
+      padding: 6px 0;
+    }
+    .nav-links a:hover { color: #ffffff; text-decoration: underline; }
+
+    /* Hero */
+    .hero {
+      padding: 56px 0 40px;
+      border-bottom: 1px solid #2a2a2a;
+      background: linear-gradient(180deg, #161616 0%, #121212 100%);
+      min-height: calc(100vh - 76px);
+      display: flex;
+      align-items: center;
+    }
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+      gap: 40px;
+      align-items: center;
+      width: 100%;
+    }
+    .eyebrow {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #bdbdbd;
       margin-bottom: 14px;
     }
-
-    .lang-chip {
-      padding: 5px 10px;
-      border: 1px solid var(--ink);
-      font-family: var(--mono);
-      font-size: 9px;
-      letter-spacing: .06em;
-      background: var(--paper);
+    h1 {
+      font-size: clamp(2.4rem, 4.2vw, 4.2rem);
+      line-height: 1.12;
+      margin-bottom: 22px;
+      letter-spacing: -0.01em;
+      max-width: 900px;
     }
-
-    .lang-chip--active {
-      background: var(--moss-solid);
-      color: var(--invert-fg);
-      border-color: var(--moss);
+    .hero-lead {
+      font-size: 19px;
+      color: #d0d0d0;
+      max-width: 720px;
+      margin-bottom: 28px;
     }
-
-    .hello {
-      font-family: var(--serif);
-      font-size: 38px;
-      font-style: italic;
-      font-weight: 700;
-      line-height: 1;
-      letter-spacing: -.03em;
-    }
-
-    .hello small {
-      display: block;
-      margin-top: 7px;
-      font-family: var(--mono);
-      font-size: 8px;
-      font-style: normal;
-      font-weight: 400;
-      letter-spacing: .1em;
-      text-transform: uppercase;
-      color: var(--ink-faint);
-    }
-
-    .service-snippet {
-      border: 1px solid var(--ink);
-      background: var(--terminal);
-      color: var(--terminal-fg);
-      padding: 11px 12px;
-      font-family: var(--mono);
-      font-size: 8.5px;
-      line-height: 1.8;
-      overflow-x: auto;
-    }
-
-    .service-snippet .dim { color: var(--terminal-dim); }
-    .service-snippet .ok { color: var(--acid); }
-    .service-snippet .name { color: #9fd0a9; }
-
-    .specs {
-      position: relative;
-      overflow: hidden;
-      background: var(--invert-bg);
-      color: var(--invert-fg);
-      padding: 82px 0;
-      border-top: 1px solid var(--invert-bg);
-      border-bottom: 1px solid var(--invert-bg);
-    }
-
-    .specs::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      opacity: .5;
-      background-image:
-        linear-gradient(rgba(239, 234, 224, .045) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(239, 234, 224, .045) 1px, transparent 1px);
-      background-size: 46px 46px;
-      mask-image: radial-gradient(70% 80% at 70% 40%, #000, transparent);
-      -webkit-mask-image: radial-gradient(70% 80% at 70% 40%, #000, transparent);
-    }
-
-    .specs__grid {
-      position: relative;
-      z-index: 1;
-      display: grid;
-      grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr);
-      gap: clamp(36px, 6vw, 88px);
-      align-items: start;
-    }
-
-    .specs .eyebrow { color: var(--acid); }
-    .specs .eyebrow::before { border-color: var(--invert-fg); }
-
-    .specs h2 {
-      margin: 16px 0 20px;
-      font-family: var(--serif);
-      font-size: clamp(2.5rem, 4.4vw, 3.9rem);
-      font-weight: 800;
-      line-height: .98;
-      letter-spacing: -.045em;
-      text-wrap: balance;
-    }
-
-    .specs h2 em {
-      font-style: italic;
-      color: var(--acid);
-      font-variation-settings: "SOFT" 20, "WONK" 1;
-    }
-
-    .specs p {
-      margin: 0;
-      max-width: 42ch;
-      color: #aab1a1;
-      font-size: 15px;
-      line-height: 1.65;
-    }
-
-    .spec-stats {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 1px;
-      margin-top: 40px;
-      background: #3a4035;
-      border: 1px solid #3a4035;
-    }
-
-    .spec-stat {
-      background: var(--invert-bg);
-      padding: 16px 13px 14px;
-    }
-
-    .spec-stat strong {
-      display: block;
-      font-family: var(--mono);
-      font-size: clamp(1.9rem, 3vw, 2.7rem);
-      font-weight: 400;
-      line-height: 1;
-      letter-spacing: -.05em;
-      color: var(--acid);
-    }
-
-    .spec-stat span {
-      display: block;
-      margin-top: 8px;
-      font-family: var(--mono);
-      font-size: 9px;
-      letter-spacing: .08em;
-      text-transform: uppercase;
-      color: #8f9786;
-      line-height: 1.5;
-    }
-
-    .spec-table {
-      border-top: 1px solid #394034;
-    }
-
-    .spec-row {
-      display: grid;
-      grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
-      gap: 16px;
-      padding: 14px 2px;
-      border-bottom: 1px solid #2f352b;
-    }
-
-    .spec-row dt {
-      margin: 0;
-      font-family: var(--mono);
-      font-size: 9.5px;
-      letter-spacing: .1em;
-      text-transform: uppercase;
-      color: #858d7a;
-    }
-
-    .spec-row dd {
-      margin: 0;
-      font-family: var(--mono);
-      font-size: 11px;
-      color: var(--invert-fg);
-      text-align: right;
-    }
-
-    .spec-row dd .tag {
-      display: inline-block;
-      padding: 2px 6px;
-      margin-left: 4px;
-      background: #2a3025;
-      color: var(--acid);
-      font-size: 7px;
-      letter-spacing: .08em;
-      vertical-align: 1px;
-    }
-
-    .install__grid {
-      display: grid;
-      grid-template-columns: minmax(0, .72fr) minmax(0, 1.28fr);
-      gap: clamp(32px, 4.5vw, 64px);
-      align-items: start;
-    }
-
-    .install h2 {
-      margin: 14px 0 16px;
-      font-family: var(--serif);
-      font-size: clamp(2.5rem, 4.4vw, 3.9rem);
-      font-weight: 800;
-      line-height: .98;
-      letter-spacing: -.045em;
-    }
-
-    .install__intro {
-      margin: 0 0 30px;
-      color: var(--ink-soft);
-      font-size: 15px;
-      line-height: 1.65;
-      max-width: 40ch;
-    }
-
-    .steps {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      display: grid;
-      gap: 0;
-      border-top: 1px solid var(--line-strong);
-    }
-
-    .step {
-      display: grid;
-      grid-template-columns: 38px 1fr;
-      gap: 14px;
-      padding: 17px 0;
-      border-bottom: 1px solid var(--line);
-    }
-
-    .step__num {
-      font-family: var(--mono);
-      font-size: 10px;
-      font-weight: 600;
-      color: var(--moss);
-      padding-top: 3px;
-    }
-
-    .step h3 {
-      margin: 0 0 3px;
-      font-family: var(--serif);
-      font-size: 18px;
-      font-weight: 700;
-      letter-spacing: -.015em;
-    }
-
-    .step p {
-      margin: 0;
-      color: var(--ink-soft);
-      font-size: 13px;
-      line-height: 1.55;
-    }
-
-    html[data-theme="dark"] .step p { color: #c3c9ba; }
-
-    .readme-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      margin-top: 24px;
-      color: var(--ink);
-      font-family: var(--mono);
-      font-size: 10px;
-      font-weight: 600;
-      letter-spacing: .08em;
-      text-transform: uppercase;
-      text-decoration: none;
-      border-bottom: 1px solid var(--ink);
-      padding-bottom: 4px;
-    }
-
-    .readme-link:hover { color: var(--moss); border-color: var(--moss); }
-
-    .terminal {
-      position: relative;
-      border: 1px solid var(--ink);
-      background: var(--terminal);
-      color: var(--terminal-fg);
-      box-shadow: 8px 8px 0 rgba(30, 74, 46, .16);
-      transform: rotate(-.3deg);
-    }
-
-    .terminal__bar {
+    .hero-actions {
       display: flex;
       align-items: center;
-      gap: 10px;
-      padding: 9px 12px;
-      background: #1a1e17;
-      border-bottom: 1px solid #333a2e;
-    }
-
-    .terminal__bar .traffic i { border-color: #333a2e; }
-    .terminal__bar .traffic i:nth-child(1) { background: #b64a2c; }
-    .terminal__bar .traffic i:nth-child(2) { background: var(--acid); }
-    .terminal__bar .traffic i:nth-child(3) { background: var(--moss-light); }
-
-    .terminal__title {
-      font-family: var(--mono);
-      font-size: 9px;
-      letter-spacing: .06em;
-      color: var(--terminal-dim);
-    }
-
-    .copy-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      margin-left: auto;
-      padding: 5px 9px;
-      border: 1px solid #3d4537;
-      background: transparent;
-      color: var(--terminal-fg);
-      font-family: var(--mono);
-      font-size: 8px;
-      letter-spacing: .08em;
-      text-transform: uppercase;
-      cursor: pointer;
-      transition: background .2s, border-color .2s, color .2s;
-    }
-
-    .copy-btn:hover { background: #242a20; border-color: var(--acid); color: var(--acid); }
-    .copy-btn svg { width: 10px; height: 10px; }
-
-    .terminal__body {
-      min-height: 208px;
-      padding: 20px 20px 18px;
-      font-family: var(--mono);
-      font-size: 11.5px;
-      line-height: 1.9;
-      overflow-x: auto;
-    }
-
-    .tline {
-      display: flex;
-      align-items: baseline;
       gap: 10px;
       flex-wrap: wrap;
-      white-space: normal;
+      margin-bottom: 18px;
+    }
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      color: #bdbdbd;
+      font-size: 13px;
+    }
+    .hero-meta span { position: relative; }
+    .hero-meta span:not(:last-child)::after {
+      content: "•";
+      position: absolute;
+      right: -12px;
+      color: #666;
     }
 
-    .tline .prompt { color: var(--acid); user-select: none; }
-    .tline .cmd {
-      min-width: 0;
-      color: var(--terminal-fg);
-      overflow-wrap: anywhere;
-      word-break: break-word;
+    /* App preview (realistic) */
+    .app-window {
+      background: #1e1e1e;
+      border: 1px solid #444;
+      border-radius: 6px;
+      overflow: hidden;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.28);
     }
-    .tline .cmd .arg { color: #9fd0a9; }
-    .tline .cmd .flag { color: #e7b08c; }
+    .app-topbar {
+      background: #000;
+      color: #f5f5f5;
+      padding: 14px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid #333;
+    }
+    .app-topbar-left, .app-topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .app-btn {
+      padding: 6px 12px;
+      border-radius: 4px;
+      border: 1px solid #444;
+      background: #252525;
+      color: #f5f5f5;
+      font-size: 13px;
+      line-height: 1.2;
+    }
+    .app-btn.primary {
+      background: #0066cc;
+      border-color: #0066cc;
+      color: #fff;
+      font-weight: 700;
+    }
+    .app-badge {
+      font-size: 12px;
+      color: #bdbdbd;
+    }
+    .app-status {
+      font-size: 12px;
+      color: #bdbdbd;
+    }
+    .app-lang {
+      padding: 6px 10px;
+      border-radius: 4px;
+      border: 1px solid #444;
+      background: #252525;
+      color: #f5f5f5;
+      font-size: 13px;
+      min-width: 150px;
+    }
+    .app-body {
+      padding: 18px;
+      background: #121212;
+    }
+    .app-breadcrumb {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      margin-bottom: 12px;
+      background: #1e1e1e;
+      padding: 10px 12px;
+      border-radius: 4px;
+      border: 1px solid #444;
+      font-size: 13px;
+    }
+    .app-breadcrumb .crumb {
+      color: #66b2ff;
+      font-weight: 700;
+    }
+    .app-breadcrumb .sep { color: #888; }
+    .app-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .app-input, .app-select {
+      padding: 6px 12px;
+      border-radius: 4px;
+      border: 1px solid #444;
+      background: #252525;
+      color: #f5f5f5;
+      font-size: 13px;
+    }
+    .app-input { width: 220px; max-width: 100%; color: #bdbdbd; }
+    .app-table-wrap {
+      background: #1e1e1e;
+      border-radius: 4px;
+      border: 1px solid #444;
+      overflow: hidden;
+    }
+    .app-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 13px;
+      table-layout: fixed;
+    }
+    .app-table th, .app-table td {
+      padding: 13px 12px;
+      border-bottom: 1px solid #333;
+      vertical-align: middle;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .app-table th:nth-child(1), .app-table td:nth-child(1) { width: 28%; }
+    .app-table th:nth-child(2), .app-table td:nth-child(2) { width: 10%; }
+    .app-table th:nth-child(3), .app-table td:nth-child(3) { width: 12%; }
+    .app-table th:nth-child(4), .app-table td:nth-child(4) { width: 28%; }
+    .app-table th:nth-child(5), .app-table td:nth-child(5) { width: 22%; overflow: visible; }
+    .app-table th {
+      background-color: #252525;
+      font-weight: 700;
+      color: #f5f5f5;
+      white-space: nowrap;
+    }
+    .app-table tr:last-child td { border-bottom: 0; }
+    .file-link {
+      color: #66b2ff;
+      text-decoration: none;
+    }
+    .action-btns { display: flex; gap: 5px; }
+    .btn-action {
+      padding: 4px 8px;
+      font-size: 12px;
+      border-radius: 3px;
+      border: 1px solid #444;
+      background: #2b2b2b;
+      color: #f5f5f5;
+      white-space: nowrap;
+    }
+    .btn-download {
+      background: #218838;
+      color: #fff;
+      border-color: #218838;
+    }
+    .app-foot {
+      padding: 10px 14px;
+      background: #1e1e1e;
+      border-top: 1px solid #333;
+      font-size: 12px;
+      color: #f5f5f5;
+      text-align: center;
+    }
 
-    .terminal__note {
-      margin: 8px 0 0;
-      color: var(--terminal-dim);
-      font-family: var(--mono);
-      font-size: 11px;
+    /* Sections */
+    .section {
+      padding: 56px 0;
+      border-bottom: 1px solid #2a2a2a;
+    }
+    .section-head {
+      margin-bottom: 28px;
+      max-width: 760px;
+    }
+    .section-kicker {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #bdbdbd;
+      margin-bottom: 10px;
+    }
+    h2 {
+      font-size: clamp(1.7rem, 3.5vw, 2.5rem);
+      line-height: 1.2;
+      margin-bottom: 12px;
+    }
+    .section-desc {
+      color: #cfcfcf;
+      font-size: 16px;
+      max-width: 700px;
+    }
+
+    /* Info grid */
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .info-card {
+      background: #1e1e1e;
+      border: 1px solid #444;
+      border-radius: 4px;
+      padding: 20px;
+    }
+    .info-num {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      color: #66b2ff;
+      margin-bottom: 12px;
+    }
+    .info-card h3 {
+      font-size: 17px;
+      margin-bottom: 8px;
+      line-height: 1.3;
+    }
+    .info-card p {
+      color: #c8c8c8;
+      font-size: 14px;
       line-height: 1.7;
     }
 
-    .cursor {
-      display: inline-block;
-      width: 7px;
-      height: 14px;
-      margin-left: 2px;
-      background: var(--acid);
-      vertical-align: -2px;
-      animation: blink 1.05s steps(2, start) infinite;
-    }
-
-    @keyframes blink { to { visibility: hidden; } }
-
-    .final {
-      position: relative;
-      overflow: hidden;
-      background: var(--acid);
-      color: var(--on-acid);
-      border-top: 1px solid var(--on-acid);
-      padding: 78px 0 84px;
-    }
-
-    .final::after {
-      content: "7933";
-      position: absolute;
-      right: -12px;
-      bottom: -46px;
-      font-family: var(--serif);
-      font-size: clamp(9rem, 24vw, 22rem);
-      font-weight: 900;
-      line-height: .7;
-      letter-spacing: -.08em;
-      color: transparent;
-      -webkit-text-stroke: 1px rgba(23, 26, 20, .18);
-      pointer-events: none;
-      user-select: none;
-    }
-
-    .final__inner {
-      position: relative;
-      z-index: 1;
-      max-width: 760px;
-    }
-
-    .final .eyebrow { color: var(--on-acid); }
-    .final .eyebrow::before { background: var(--on-acid); }
-
-    .final h2 {
-      margin: 16px 0 18px;
-      font-family: var(--serif);
-      font-size: clamp(2.7rem, 5.4vw, 5rem);
-      font-weight: 800;
-      line-height: .95;
-      letter-spacing: -.05em;
-      text-wrap: balance;
-    }
-
-    .final h2 em {
-      font-style: italic;
-      font-variation-settings: "SOFT" 20, "WONK" 1;
-    }
-
-    .final p {
-      margin: 0;
-      max-width: 50ch;
-      font-size: 15.5px;
-      line-height: 1.65;
-      color: #2f3428;
-    }
-
-    .final__actions {
-      display: flex;
-      align-items: center;
-      gap: 24px;
-      flex-wrap: wrap;
-      margin-top: 30px;
-    }
-
-    .final .button {
-      background: var(--invert-bg);
-      color: var(--invert-fg);
-      box-shadow: 4px 4px 0 var(--invert-bg);
-    }
-
-    .final .button:hover {
-      background: var(--moss-solid);
-      box-shadow: 7px 7px 0 var(--invert-bg);
-    }
-
-    .final .button .arrow { color: var(--acid); }
-
-    .site-footer {
-      background: var(--invert-bg);
-      color: var(--invert-fg);
-      padding: 34px 0 28px;
-    }
-
-    .footer__top {
+    /* Features */
+    .feature-grid {
       display: grid;
-      grid-template-columns: 1.1fr .9fr;
-      gap: 30px;
-      align-items: start;
-      padding-bottom: 26px;
-      border-bottom: 1px solid #333a2e;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
     }
-
-    .footer__brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
+    .feature-card {
+      background: #1e1e1e;
+      border: 1px solid #444;
+      border-radius: 4px;
+      padding: 20px;
+      min-width: 0;
     }
-
-    .footer__brand svg { width: 30px; height: 26px; color: var(--acid); }
-    .footer__brand strong {
-      font-family: var(--serif);
-      font-size: 21px;
+    .feature-label {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 3px;
+      background: #252525;
+      border: 1px solid #444;
+      color: #d8d8d8;
+      font-size: 11px;
       font-weight: 700;
-      letter-spacing: -.03em;
-      display: block;
-      line-height: 1.1;
-    }
-    .footer__brand span {
-      display: block;
-      margin-top: 3px;
-      font-family: var(--mono);
-      font-size: 8px;
-      letter-spacing: .14em;
+      margin-bottom: 14px;
       text-transform: uppercase;
-      color: #8f9786;
+      letter-spacing: 0.03em;
+    }
+    .feature-card h3 {
+      font-size: 17px;
+      margin-bottom: 8px;
+      line-height: 1.3;
+    }
+    .feature-card p {
+      color: #c8c8c8;
+      font-size: 14px;
+      line-height: 1.7;
     }
 
-    .footer__note {
-      margin: 14px 0 0;
-      max-width: 46ch;
-      color: #aab1a1;
-      font-size: 12.5px;
-      line-height: 1.6;
+    /* Install */
+    .install-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+      gap: 24px;
+      align-items: start;
     }
-
-    .footer__links {
+    .install-points {
       display: flex;
-      flex-wrap: wrap;
-      gap: 8px 22px;
-      justify-content: flex-end;
-      padding-top: 6px;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 20px;
     }
-
-    .footer__links a {
-      font-family: var(--mono);
-      font-size: 9px;
-      letter-spacing: .08em;
-      text-transform: uppercase;
-      text-decoration: none;
-      color: #c8cdc2;
-      border-bottom: 1px solid #3d4537;
-      padding-bottom: 3px;
+    .install-point {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      color: #d0d0d0;
+      font-size: 14px;
     }
-
-    .footer__links a:hover { color: var(--acid); border-color: var(--acid); }
-
-    .footer__bottom {
+    .install-point::before {
+      content: "—";
+      color: #66b2ff;
+      flex-shrink: 0;
+    }
+    .terminal {
+      background: #1e1e1e;
+      border: 1px solid #444;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .terminal-bar {
+      padding: 10px 14px;
+      background: #252525;
+      border-bottom: 1px solid #444;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 14px;
+      gap: 12px;
       flex-wrap: wrap;
-      padding-top: 18px;
-      font-family: var(--mono);
-      font-size: 8.5px;
-      letter-spacing: .06em;
-      color: #7e8774;
     }
-
-    .footer__bottom .heart { color: var(--clay); }
-
-    .footer__bottom .stamp {
-      display: inline-flex;
+    .terminal-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #f5f5f5;
+    }
+    .terminal-meta {
+      font-size: 12px;
+      color: #bdbdbd;
+    }
+    .terminal-body {
+      padding: 18px;
+      background: #181818;
+    }
+    .command-row {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+    .prompt {
+      color: #66b2ff;
+      font-weight: 700;
+      user-select: none;
+      flex-shrink: 0;
+      line-height: 1.8;
+    }
+    .terminal pre {
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 14px;
+      line-height: 1.8;
+      color: #f5f5f5;
+    }
+    .terminal-actions {
+      padding: 14px 18px;
+      border-top: 1px solid #333;
+      display: flex;
       align-items: center;
-      gap: 7px;
-      padding: 4px 8px;
-      border: 1px solid #3d4537;
-      color: #aab1a1;
-      letter-spacing: .1em;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: #1e1e1e;
     }
-
-    .footer__bottom .stamp::before {
-      content: "";
-      width: 5px;
-      height: 5px;
-      background: var(--acid);
-      border-radius: 50%;
+    .terminal-note {
+      font-size: 13px;
+      color: #bdbdbd;
+      max-width: 52ch;
     }
-
-    html[data-theme="dark"] {
-      color-scheme: dark;
-      --paper: #14170f;
-      --paper-raised: #1b1f17;
-      --paper-sunken: #10130c;
-      --ink: #ede8dd;
-      --ink-soft: #b0b7a8;
-      --ink-faint: #89927e;
-      --line: #3a4034;
-      --line-strong: #a9b09f;
-      --moss: #9fd0a9;
-      --moss-light: #b9e3b5;
-      --moss-solid: #2e6b43;
-      --acid-soft: #26301c;
-      --clay: #e0785a;
-      --invert-bg: #090b07;
-      --invert-fg: #f2eee4;
+    .terminal-btns {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
     }
-
-    html[data-theme="dark"] body::after {
-      mix-blend-mode: screen;
-      opacity: .028;
+    .copy-status {
+      margin-top: 10px;
+      font-size: 13px;
+      color: #9ad1a3;
+      min-height: 1.4em;
     }
+    .copy-status:empty { min-height: 0; margin-top: 0; }
 
-    html[data-theme="dark"] .site-header {
-      background: rgba(20, 23, 15, .92);
+    /* Safety note */
+    .note-box {
+      background: #1e1e1e;
+      border: 1px solid #444;
+      border-left: 4px solid #0066cc;
+      border-radius: 4px;
+      padding: 20px;
+      max-width: 860px;
     }
-
-    html[data-theme="dark"] .explorer__side { background: #181c14; }
-    html[data-theme="dark"] .explorer__bar,
-    html[data-theme="dark"] .explorer__foot { background: #191d15; }
-    html[data-theme="dark"] .explorer__tab { background: #181c14; }
-    html[data-theme="dark"] .explorer__main { background: var(--paper-raised); }
-    html[data-theme="dark"] .file-table td { border-bottom-color: var(--line); }
-    html[data-theme="dark"] .ftype { color: var(--on-acid); }
-    html[data-theme="dark"] .folder-list li.is-active { color: var(--on-acid); }
-    html[data-theme="dark"] .hero h1 .mark { color: #f2eee4; }
-    html[data-theme="dark"] .hero h1 .mark::before { background: var(--moss-solid); }
-    html[data-theme="dark"] .folder-list li.is-active { border-color: var(--on-acid); }
-    html[data-theme="dark"] .mini-check::after { border-color: var(--on-acid); }
-    html[data-theme="dark"] .note {
-      background: #252b1e;
-      color: var(--ink);
-      border-color: var(--ink);
-      box-shadow: 3px 3px 0 var(--acid);
+    .note-box h3 {
+      font-size: 18px;
+      margin-bottom: 8px;
     }
-    html[data-theme="dark"] .note span { color: var(--ink-soft); }
-    html[data-theme="dark"] .note::before { background: rgba(215, 242, 107, .35); }
-    html[data-theme="dark"] .version-stamp { color: var(--ink); }
-    html[data-theme="dark"] .hero::before,
-    html[data-theme="dark"] .hero::after { opacity: .3; }
-
-    .js [data-reveal] {
-      opacity: 0;
-      transform: translateY(16px);
-      transition: opacity .7s var(--ease), transform .7s var(--ease);
-      transition-delay: var(--d, 0ms);
+    .note-box p {
+      color: #d0d0d0;
+      font-size: 14px;
+      line-height: 1.75;
+      max-width: 760px;
     }
-
-    .js [data-reveal].is-visible {
-      opacity: 1;
-      transform: none;
+    .note-link {
+      display: inline-block;
+      margin-top: 14px;
+      color: #66b2ff;
+      font-size: 14px;
+      font-weight: 700;
     }
+    .note-link:hover { text-decoration: underline; }
 
-    @media (max-width: 1080px) {
-      :root { --page: min(1000px, calc(100vw - 48px)); }
-      .site-nav { gap: 18px; margin-left: 8px; }
-      .hero__grid { grid-template-columns: 1fr; gap: 58px; }
-      .hero__copy { max-width: 720px; }
-      .hero__visual { max-width: 720px; }
-      .hero::before, .hero::after { opacity: .35; }
-      .bento { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-      .card--7, .card--5 { grid-column: span 6; }
-      .specs__grid { grid-template-columns: 1fr; gap: 42px; }
-      .install__grid { grid-template-columns: 1fr; gap: 46px; }
-      .install__intro { max-width: 60ch; }
+    /* Footer */
+    .site-footer {
+      padding: 28px 0 36px;
+      background: #0d0d0d;
     }
-
-    @media (max-width: 760px) {
-      :root { --page: calc(100vw - 32px); }
-      html { scroll-padding-top: 74px; }
-      .topline__inner { justify-content: center; }
-      .topline__inner span:last-child { display: none; }
-      .site-header__inner { min-height: 62px; gap: 12px; flex-wrap: wrap; }
-      .brand__name { font-size: 22px; }
-      .brand__sub, .version-stamp { display: none; }
-      .site-nav { order: 3; width: 100%; margin-left: 0; gap: 20px; padding-bottom: 9px; overflow-x: auto; }
-      .site-nav a { font-size: 9.5px; }
-      .header-tools { margin-left: auto; }
-      .star-link .star-label { display: none; }
-      .hero { padding: 46px 0 58px; }
-      .hero h1 { font-size: clamp(2.9rem, 12vw, 4.2rem); }
-      .hero__text { font-size: 15.5px; }
-      .hero__actions { gap: 16px; }
-      .hero__meta { font-size: 8.5px; }
-      .hero__meta li + li::before { margin: 0 7px; }
-      .explorer { transform: none; }
-      .explorer__body { grid-template-columns: 1fr; min-height: 0; }
-      .explorer__side { display: none; }
-      .file-table th:nth-child(2), .file-table td:nth-child(2),
-      .file-table th:nth-child(4), .file-table td:nth-child(4) { display: none; }
-      .note { left: 8px; bottom: -28px; }
-      .section { padding: 62px 0; }
-      .section-head { grid-template-columns: 1fr; gap: 18px; }
-      .section-head__aside { padding-left: 14px; }
-      .bento { grid-template-columns: 1fr; }
-      .card--7, .card--5, .card--6 { grid-column: span 1; }
-      .card { min-height: 0; }
-      .specs { padding: 60px 0; }
-      .spec-stats { grid-template-columns: 1fr 1fr; }
-      .spec-stat:last-child { grid-column: span 2; }
-      .spec-row { grid-template-columns: 1fr; gap: 3px; }
-      .spec-row dd { text-align: left; }
-      .terminal { transform: none; }
-      .terminal__body { font-size: 11px; padding: 16px 14px; }
-      .final { padding: 58px 0 64px; }
-      .final::after { opacity: .5; }
-      .footer__top { grid-template-columns: 1fr; }
-      .footer__links { justify-content: flex-start; padding-top: 0; }
+    .footer-inner {
+      display: flex;
+      justify-content: space-between;
+      gap: 24px;
+      align-items: flex-start;
+      flex-wrap: wrap;
     }
-
-    @media (max-width: 430px) {
-      .hero__actions { align-items: stretch; }
-      .button { width: 100%; }
-      .button--ghost { width: auto; }
-      .address { font-size: 8px; }
-      .main-top { flex-wrap: wrap; }
-      .fake-search { display: none; }
-      .file-name { max-width: 120px; }
-      .note { display: none; }
-      .spec-stats { grid-template-columns: 1fr; }
-      .spec-stat:last-child { grid-column: span 1; }
+    .footer-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 6px;
     }
+    .footer-text {
+      font-size: 13px;
+      color: #bdbdbd;
+      margin-bottom: 4px;
+    }
+    .footer-links {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .footer-links a {
+      color: #d6d6d6;
+      font-size: 14px;
+    }
+    .footer-links a:hover { color: #fff; text-decoration: underline; }
 
+    /* Responsive */
+    @media (max-width: 980px) {
+      .hero-grid { grid-template-columns: 1fr; }
+      .info-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .install-layout { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 900px) {
+      .app-table th:nth-child(4), .app-table td:nth-child(4) { display: none; }
+      .app-table th:nth-child(1), .app-table td:nth-child(1) { width: 34%; }
+      .app-table th:nth-child(2), .app-table td:nth-child(2) { width: 14%; }
+      .app-table th:nth-child(3), .app-table td:nth-child(3) { width: 16%; }
+      .app-table th:nth-child(5), .app-table td:nth-child(5) { width: 36%; }
+    }
+    @media (max-width: 640px) {
+      .container { width: min(100% - 40px, 1680px); }
+      .hero { min-height: auto; padding: 32px 0 28px; }
+      .nav { align-items: flex-start; }
+      .nav-right { width: 100%; justify-content: space-between; }
+      .hero { padding-top: 32px; }
+      .hero-actions { flex-direction: column; align-items: stretch; }
+      .btn { width: 100%; }
+      .hero-meta { flex-direction: column; gap: 6px; }
+      .hero-meta span:not(:last-child)::after { display: none; }
+      .app-topbar { flex-direction: column; align-items: flex-start; }
+      .app-toolbar { flex-direction: column; align-items: stretch; }
+      .app-input { width: 100%; }
+      .info-grid, .feature-grid { grid-template-columns: 1fr; }
+      .terminal-actions { flex-direction: column; align-items: flex-start; }
+      .terminal-btns { width: 100%; flex-direction: column; }
+      .footer-inner { flex-direction: column; }
+    }
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
-      *,
-      *::before,
-      *::after {
-        animation-duration: .001ms !important;
-        animation-iteration-count: 1 !important;
-        transition-duration: .001ms !important;
-      }
-      [data-reveal] { opacity: 1; transform: none; }
-      .js [data-reveal] { opacity: 1; transform: none; }
-      .marquee__track { animation: none; }
+      * { transition: none !important; }
     }
   </style>
 </head>
 <body>
-  <a class="skip-link" href="#main" data-i18n="skip">İçeriğe geç</a>
+  <a class="skip-link" href="#icerik">İçeriğe atla</a>
 
-  <div class="topline">
-    <div class="topline__inner">
-      <span data-i18n="toplineLeft">Yerel ağ için dosya gezgini</span>
-      <span data-i18n="toplineRight">AGPL-3.0 · kinderlinux</span>
-    </div>
-  </div>
-  <header class="site-header" id="top">
-    <div class="site-header__inner">
-      <a class="brand" href="#top" aria-label="PWFE — Panda Web File Explorer">
-        <svg class="brand__mark" viewBox="0 0 40 32" fill="none" aria-hidden="true">
-          <path d="M2 10h12l4 5h20v15H2z" stroke="currentColor" stroke-width="2.2"/>
-          <path d="M2 10V4h12l4 6" stroke="currentColor" stroke-width="2.2"/>
-          <circle cx="15" cy="22" r="2" fill="currentColor"/>
-          <circle cx="27" cy="22" r="2" fill="currentColor"/>
-          <path d="M18 26c1.4 1.4 4.6 1.4 6 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-        </svg>
-        <span>
-          <span class="brand__name">PWFE</span>
-          <span class="brand__sub">Panda Web File Explorer</span>
-        </span>
-        <span class="version-stamp">v<span data-version>…</span></span>
+  <header class="site-header">
+    <div class="container nav">
+      <a class="brand" href="#" aria-label="PWFE ana sayfa">
+        <span class="brand-name">Panda Web File Explorer</span>
+        <span class="brand-sub">PWFE — Yerel ağ dosya gezgini</span>
       </a>
-
-      <nav class="site-nav" aria-label="Ana menü" data-i18n-aria="navLabel">
-        <a href="#features" data-i18n="navFeatures">Özellikler</a>
-        <a href="#specs" data-i18n="navSpecs">Künye</a>
-        <a href="#install" data-i18n="navInstall">Kurulum</a>
-      </nav>
-
-      <div class="header-tools">
-        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Karanlık temaya geç">
-          <svg class="icon-moon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path d="M13.4 9.6A5.9 5.9 0 0 1 6.4 2.6a5.9 5.9 0 1 0 7 7Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
-          </svg>
-          <svg class="icon-sun" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <circle cx="8" cy="8" r="3" stroke="currentColor" stroke-width="1.2"/>
-            <path d="M8 1.2v1.6M8 13.2v1.6M1.2 8h1.6M13.2 8h1.6M3.2 3.2l1.1 1.1M11.7 11.7l1.1 1.1M12.8 3.2l-1.1 1.1M4.3 11.7l-1.1 1.1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
-          </svg>
-        </button>
-
-        <label class="lang-wrap">
-          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <circle cx="8" cy="8" r="6.4" stroke="currentColor" stroke-width="1.1"/>
-            <path d="M1.6 8h12.8M8 1.6c1.8 2 2.8 4.1 2.8 6.4S9.8 12.4 8 14.4C6.2 12.4 5.2 10.3 5.2 8S6.2 3.6 8 1.6Z" stroke="currentColor" stroke-width="1.1"/>
-          </svg>
-          <span class="sr-only" data-i18n="languageLabel">Dil seçimi</span>
-          <select class="lang-select" id="language" aria-label="Language">
-            <option value="tr">TR</option>
-            <option value="en">EN</option>
-            <option value="de">DE</option>
-          </select>
-        </label>
-
-        <a class="star-link" href="https://github.com/kinderlinux/PWFE" target="_blank" rel="noopener noreferrer">
-          <span class="star-glyph" aria-hidden="true">★</span>
-          <span class="star-count" id="star-count">…</span>
-          <span class="star-label" data-i18n="starLabel">Yıldızla</span>
-        </a>
+      <div class="nav-right">
+        <nav class="nav-links" aria-label="Ana menü">
+          <a href="#ne-ise-yarar">Ne işe yarar?</a>
+          <a href="#ozellikler">Özellikler</a>
+          <a href="#kurulum">Kurulum</a>
+        </nav>
+        <a class="btn btn-primary" href="#kurulum">Hemen Kur</a>
       </div>
     </div>
   </header>
 
-  <main id="main">
-    <section class="hero">
-      <div class="page">
-        <div class="hero__grid">
-          <div class="hero__copy">
-            <p class="eyebrow" data-i18n="heroEyebrow">Kendi barındırdığın · Go · systemd</p>
-
-            <h1>
-              <span data-i18n="heroTitleA">Dosyalarına</span>
-              <span class="mark" data-i18n="heroTitleB">tarayıcıdan</span>
-              <span data-i18n="heroTitleC">eriş.</span>
-            </h1>
-
-            <p class="hero__text" data-i18n="heroText">
-              Yerel ağında çalışan, hafif ve sade bir dosya gezgini.
-              Klasörlerini paylaş, dosyalarını tarayıcıdan görüntüle ve indir.
-              Bulut yok, hesap yok, dışarıya giden veri yok.
-            </p>
-
-            <div class="hero__actions">
-              <a class="button" href="#install">
-                <span data-i18n="ctaInstall">Kuruluma geç</span>
-                <span class="arrow" aria-hidden="true">↓</span>
-              </a>
-              <a class="button button--ghost" href="https://github.com/kinderlinux/PWFE" target="_blank" rel="noopener noreferrer">
-                <span data-i18n="ctaGithub">GitHub deposu</span>
-                <span class="arrow" aria-hidden="true">↗</span>
-              </a>
-            </div>
-
-            <ul class="hero__meta">
-              <li><b data-i18n="meta1">İki binary</b></li>
-              <li><b data-i18n="meta2">Sıfır bağımlılık</b></li>
-              <li><b data-i18n="meta3">Port 7933</b></li>
-            </ul>
+  <main id="icerik">
+    <section class="hero" aria-labelledby="hero-baslik">
+      <div class="container hero-grid">
+        <div>
+          <p class="eyebrow">Açık kaynak • Yerel ağ odaklı</p>
+          <h1 id="hero-baslik">Yerel ağınızdaki dosyalara tarayıcıdan kolayca ulaşın.</h1>
+          <p class="hero-lead">
+            PWFE, seçtiğiniz klasörleri yerel ağınızda tarayıcı üzerinden gezmenizi ve dosya indirmenizi
+            sağlayan hafif, açık kaynak bir araçtır.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#kurulum">Tek Komutla Kur</a>
+            <a class="btn btn-ghost" href="https://github.com/kinderlinux/PWFE" target="_blank" rel="noopener noreferrer">GitHub'da İncele</a>
           </div>
+          <div class="hero-meta" aria-label="Ürün bilgileri">
+            <span>Linux için tasarlandı</span>
+            <span>Varsayılan port: 7933</span>
+            <span>Lisans: AGPL-3.0</span>
+          </div>
+        </div>
 
-          <div class="hero__visual">
-            <div class="explorer" role="img" aria-label="PWFE dosya gezgini arayüz önizlemesi" data-i18n-aria="previewLabel">
-              <div class="explorer__tabs">
-                <span class="explorer__tab explorer__tab--active" data-i18n="tabBrowse">gezgin</span>
-                <span class="explorer__tab" data-i18n="tabUpdate">güncelleme</span>
-              </div>
-
-              <div class="explorer__bar">
-                <span class="traffic" aria-hidden="true"><i></i><i></i><i></i></span>
-                <span class="address">
-                  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <path d="M2 5h5l2 2h5v6H2z" stroke="currentColor" stroke-width="1.3"/>
-                  </svg>
-                  localhost:7933
-                </span>
-              </div>
-
-              <div class="explorer__body">
-                <aside class="explorer__side">
-                  <p class="side-label" data-i18n="sideLabel">Paylaşılan</p>
-                  <ul class="folder-list">
-                    <li>
-                      <svg viewBox="0 0 16 14" fill="none" aria-hidden="true"><path d="M1 4h5l1.6 2H15v7H1z" stroke="currentColor" stroke-width="1.2"/><path d="M1 4V1h5l2 3" stroke="currentColor" stroke-width="1.2"/></svg>
-                      <span data-i18n="folderShared">Paylaşılan</span>
-                      <span class="count">06</span>
-                    </li>
-                    <li class="is-active">
-                      <svg viewBox="0 0 16 14" fill="none" aria-hidden="true"><path d="M1 4h5l1.6 2H15v7H1z" stroke="currentColor" stroke-width="1.2"/><path d="M1 4V1h5l2 3" stroke="currentColor" stroke-width="1.2"/></svg>
-                      <span data-i18n="folderDocs">Belgeler</span>
-                      <span class="count">24</span>
-                    </li>
-                    <li>
-                      <svg viewBox="0 0 16 14" fill="none" aria-hidden="true"><path d="M1 4h5l1.6 2H15v7H1z" stroke="currentColor" stroke-width="1.2"/><path d="M1 4V1h5l2 3" stroke="currentColor" stroke-width="1.2"/></svg>
-                      <span data-i18n="folderPics">Fotoğraflar</span>
-                      <span class="count">128</span>
-                    </li>
-                    <li>
-                      <svg viewBox="0 0 16 14" fill="none" aria-hidden="true"><path d="M1 4h5l1.6 2H15v7H1z" stroke="currentColor" stroke-width="1.2"/><path d="M1 4V1h5l2 3" stroke="currentColor" stroke-width="1.2"/></svg>
-                      <span data-i18n="folderVideo">Videolar</span>
-                      <span class="count">09</span>
-                    </li>
-                    <li>
-                      <svg viewBox="0 0 16 14" fill="none" aria-hidden="true"><path d="M1 4h5l1.6 2H15v7H1z" stroke="currentColor" stroke-width="1.2"/><path d="M1 4V1h5l2 3" stroke="currentColor" stroke-width="1.2"/></svg>
-                      <span data-i18n="folderMusic">Müzik</span>
-                      <span class="count">41</span>
-                    </li>
-                    <li>
-                      <svg viewBox="0 0 16 14" fill="none" aria-hidden="true"><path d="M1 4h5l1.6 2H15v7H1z" stroke="currentColor" stroke-width="1.2"/><path d="M1 4V1h5l2 3" stroke="currentColor" stroke-width="1.2"/></svg>
-                      <span data-i18n="folderArchive">Arşiv</span>
-                      <span class="count">12</span>
-                    </li>
-                  </ul>
-                </aside>
-
-                <div class="explorer__main">
-                  <div class="main-top">
-                    <div class="crumbs">
-                      <span>~</span><span>/</span>
-                      <span data-i18n="folderShared">Paylaşılan</span><span>/</span>
-                      <b data-i18n="folderDocs">Belgeler</b>
-                    </div>
-                    <span class="fake-search">
-                      <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="1.3"/><path d="m10.4 10.4 3 3" stroke="currentColor" stroke-width="1.3"/></svg>
-                      <span data-i18n="searchLabel">Ara…</span>
-                    </span>
-                  </div>
-
-                  <table class="file-table">
-                    <thead>
-                      <tr>
-                        <th data-i18n="tableName">Ad</th>
-                        <th data-i18n="tableType">Tür</th>
-                        <th class="num" data-i18n="tableSize">Boyut</th>
-                        <th data-i18n="tableDate">Tarih</th>
-                        <th><span class="sr-only" data-i18n="tableAction">İndir</span></th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr>
-                        <td><span class="file-name"><span class="ftype ftype--odt">ODS</span>bütçe-2026.ods</span></td>
-                        <td class="muted">ODS</td>
-                        <td class="num">18,7 KB</td>
-                        <td class="muted">12 Eki</td>
-                        <td><span class="download-dot"><svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 1v7m-3-3 3 3 3-3M1.5 10.5h9" stroke="currentColor" stroke-width="1.2"/></svg></span></td>
-                      </tr>
-                      <tr>
-                        <td><span class="file-name"><span class="ftype ftype--odt">ODT</span>sunum.odt</span></td>
-                        <td class="muted">ODT</td>
-                        <td class="num">2,35 MB</td>
-                        <td class="muted">09 Eki</td>
-                        <td><span class="download-dot"><svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 1v7m-3-3 3 3 3-3M1.5 10.5h9" stroke="currentColor" stroke-width="1.2"/></svg></span></td>
-                      </tr>
-                      <tr>
-                        <td><span class="file-name"><span class="ftype ftype--jpg">JPG</span>panda.jpg</span></td>
-                        <td class="muted">JPG</td>
-                        <td class="num">1,21 MB</td>
-                        <td class="muted">08 Eki</td>
-                        <td><span class="download-dot"><svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 1v7m-3-3 3 3 3-3M1.5 10.5h9" stroke="currentColor" stroke-width="1.2"/></svg></span></td>
-                      </tr>
-                      <tr>
-                        <td><span class="file-name"><span class="ftype ftype--md">MD</span>notlar.md</span></td>
-                        <td class="muted">MD</td>
-                        <td class="num">1,07 KB</td>
-                        <td class="muted">04 Eki</td>
-                        <td><span class="download-dot"><svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 1v7m-3-3 3 3 3-3M1.5 10.5h9" stroke="currentColor" stroke-width="1.2"/></svg></span></td>
-                      </tr>
-                      <tr>
-                        <td><span class="file-name"><span class="ftype ftype--mkv">MKV</span>kayıt.mkv</span></td>
-                        <td class="muted">MKV</td>
-                        <td class="num">45,6 MB</td>
-                        <td class="muted">28 Eyl</td>
-                        <td><span class="download-dot"><svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 1v7m-3-3 3 3 3-3M1.5 10.5h9" stroke="currentColor" stroke-width="1.2"/></svg></span></td>
-                      </tr>
-                    </tbody>
-                  </table>
-
-                  <div class="explorer__foot">
-                    <span class="status-dot" aria-hidden="true"></span>
-                    <span data-i18n="footStatus">Bağlı · 5 öğe</span>
-                    <span class="foot-right" data-i18n="footSize">18,4 MB</span>
-                  </div>
-                </div>
-              </div>
+        <div class="app-window" aria-label="PWFE arayüz önizlemesi">
+          <div class="app-topbar">
+            <div class="app-topbar-left">
+              <span class="app-btn primary">Güncelle</span>
+              <span class="app-badge">v1.0.7</span>
+              <span class="app-status">Güncelsiniz</span>
             </div>
-
-            <div class="note" aria-hidden="true">
-              <b data-i18n="noteTitle">İki binary.</b>
-              <span data-i18n="noteText">pwfe + pwfe-update. Kendi ağında, kendi portunda.</span>
+            <div class="app-topbar-right">
+              <span class="app-lang">Türkçe</span>
+              <span class="app-btn primary">Ayarlar</span>
             </div>
           </div>
+          <div class="app-body">
+            <div class="app-breadcrumb">
+              <span class="crumb">PWFE</span>
+              <span class="sep">/</span>
+              <span class="crumb">Belgeler</span>
+            </div>
+            <div class="app-toolbar">
+              <span class="app-btn">Geri</span>
+              <span class="app-input">Bulunduğun klasörde ara...</span>
+              <span class="app-select">Ad (A-Z)</span>
+            </div>
+            <div class="app-table-wrap">
+              <table class="app-table">
+                <thead>
+                  <tr>
+                    <th>Ad</th>
+                    <th>Tür</th>
+                    <th>Boyut</th>
+                    <th>Son Değiştirme Tarihi</th>
+                    <th>İşlem</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><span class="file-link">Projeler</span></td>
+                    <td>Klasör</td>
+                    <td>—</td>
+                    <td>16.12.2026 14:20</td>
+                    <td><div class="action-btns"><span class="btn-action">Aç</span></div></td>
+                  </tr>
+                  <tr>
+                    <td><span class="file-link">tatil-fotograflari.jpg</span></td>
+                    <td>.jpg</td>
+                    <td>2,4 MB</td>
+                    <td>15.12.2026 09:12</td>
+                    <td><div class="action-btns"><span class="btn-action">Önizle</span><span class="btn-action btn-download">İndir</span></div></td>
+                  </tr>
+                  <tr>
+                    <td><span class="file-link">rapor.pdf</span></td>
+                    <td>.pdf</td>
+                    <td>860 KB</td>
+                    <td>14.12.2026 18:03</td>
+                    <td><div class="action-btns"><span class="btn-action">Önizle</span><span class="btn-action btn-download">İndir</span></div></td>
+                  </tr>
+                  <tr>
+                    <td><span class="file-link">ses-kaydi.mp3</span></td>
+                    <td>.mp3</td>
+                    <td>5,1 MB</td>
+                    <td>12.12.2026 11:45</td>
+                    <td><div class="action-btns"><span class="btn-action">Önizle</span><span class="btn-action btn-download">İndir</span></div></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="app-foot">Panda Web File Explorer • KinderLinux tarafından <i>&lt;3</i></div>
         </div>
       </div>
     </section>
 
-    <div class="marquee" aria-hidden="true">
-      <div class="marquee__track">
-        <div class="marquee__group">
-          <span data-i18n="m1">Klasör paylaşımı</span>
-          <span data-i18n="m2">Dosya önizleme</span>
-          <span data-i18n="m3">Tek tık güncelleme</span>
-          <span data-i18n="m4">systemd</span>
-          <span data-i18n="m5">3 dil</span>
-          <span data-i18n="m6">Sıfır bağımlılık</span>
+    <section class="section" id="ne-ise-yarar" aria-labelledby="ne-ise-yarar-baslik">
+      <div class="container">
+        <div class="section-head">
+          <p class="section-kicker">Ne işe yarar?</p>
+          <h2 id="ne-ise-yarar-baslik">Yerel ağda dosya paylaşımını sadeleştirir.</h2>
+          <p class="section-desc">PWFE, ev veya ofis ağında dosya paylaşmayı karmaşık ayarlardan arındırır. Seçtiğiniz klasörleri aynı ağdaki cihazlara tarayıcı üzerinden açar.</p>
         </div>
-        <div class="marquee__group">
-          <span data-i18n="m1">Klasör paylaşımı</span>
-          <span data-i18n="m2">Dosya önizleme</span>
-          <span data-i18n="m3">Tek tık güncelleme</span>
-          <span data-i18n="m4">systemd</span>
-          <span data-i18n="m5">3 dil</span>
-          <span data-i18n="m6">Sıfır bağımlılık</span>
+        <div class="info-grid">
+          <article class="info-card">
+            <span class="info-num">01</span>
+            <h3>Klasörlerinizi paylaşın</h3>
+            <p>Paylaşmak istediğiniz klasörleri seçin, tarayıcıdan erişime açın.</p>
+          </article>
+          <article class="info-card">
+            <span class="info-num">02</span>
+            <h3>Tarayıcıdan gezinin</h3>
+            <p>Aynı ağdaki cihazlardan dosyaları listeleyin, arayın ve önizleyin.</p>
+          </article>
+          <article class="info-card">
+            <span class="info-num">03</span>
+            <h3>Hızlı indirin</h3>
+            <p>İhtiyacınız olan dosyayı birkaç tıklamayla indirin.</p>
+          </article>
+          <article class="info-card">
+            <span class="info-num">04</span>
+            <h3>Kurup kullanın</h3>
+            <p>Günlük dosya paylaşımı için pratik ve sade bir çözüm sunar.</p>
+          </article>
         </div>
       </div>
-    </div>
-    <section class="section" id="features">
-      <div class="page">
-        <div class="section-head" data-reveal>
+    </section>
+
+    <section class="section" id="ozellikler" aria-labelledby="ozellikler-baslik">
+      <div class="container">
+        <div class="section-head">
+          <p class="section-kicker">Özellikler</p>
+          <h2 id="ozellikler-baslik">Günlük kullanım için gerekenler.</h2>
+          <p class="section-desc">PWFE'nin gerçek arayüzündeki temel özellikler, sade ve anlaşılır bir şekilde sunulur.</p>
+        </div>
+        <div class="feature-grid">
+          <article class="feature-card">
+            <span class="feature-label">Dosya yönetimi</span>
+            <h3>Kolay dosya gezme</h3>
+            <p>Klasörleri tarayıcıdan düzenli bir liste halinde görüntüleyin.</p>
+          </article>
+          <article class="feature-card">
+            <span class="feature-label">Bulma</span>
+            <h3>Arama ve sıralama</h3>
+            <p>Aradığınız dosyayı hızlıca bulun, listeyi ihtiyacınıza göre sıralayın.</p>
+          </article>
+          <article class="feature-card">
+            <span class="feature-label">Erişim</span>
+            <h3>Önizleme ve indirme</h3>
+            <p>Dosyalara indirmeden önce göz atın, gerekeni tek tıkla alın.</p>
+          </article>
+          <article class="feature-card">
+            <span class="feature-label">Dil</span>
+            <h3>Çok dilli arayüz</h3>
+            <p>Türkçe, İngilizce ve Almanca arayüz desteğiyle rahat kullanım.</p>
+          </article>
+          <article class="feature-card">
+            <span class="feature-label">Kurulum</span>
+            <h3>Hafif ve pratik</h3>
+            <p>Yerel ağda hızlı dosya paylaşımı için sade bir deneyim sunar.</p>
+          </article>
+          <article class="feature-card">
+            <span class="feature-label">Lisans</span>
+            <h3>Açık kaynak</h3>
+            <p>Kaynak kodu GitHub'da açık; dilediğinizce inceleyebilirsiniz.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+    <section class="section" id="kurulum" aria-labelledby="kurulum-baslik">
+      <div class="container">
+        <div class="install-layout">
           <div>
-            <p class="eyebrow" data-i18n="featuresEyebrow">Özellikler · 01—06</p>
-            <h2>
-              <span data-i18n="featuresTitleA">Gereken her şey.</span>
-              <em data-i18n="featuresTitleB">Fazlası değil.</em>
-            </h2>
+            <div class="section-head" style="margin-bottom:0;">
+              <p class="section-kicker">Kurulum</p>
+              <h2 id="kurulum-baslik">Tek komutla başlayın.</h2>
+              <p class="section-desc">Tek komutu terminale yapıştırmanız yeterli. Kurulumdan sonra PWFE'yi tarayıcınızdan kullanmaya başlayabilirsiniz.</p>
+            </div>
+            <div class="install-points">
+              <p class="install-point">Linux üzerinde hızlı kurulum için tek komut yeterli.</p>
+              <p class="install-point">Kurulumdan sonra panel varsayılan olarak <code style="font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color:#f5f5f5;">http://192.168.x.x:7933</code> adresinde açılır.</p>
+              <p class="install-point">Komutu çalıştırmadan önce içeriğini GitHub'da inceleyebilirsiniz.</p>
+            </div>
           </div>
-          <p class="section-head__aside" data-i18n="featuresIntro">
-            Dosya paylaşımı için sade bir arayüz ve temel araçlar.
-            Süs değil, iş gören altı parça.
+
+          <div>
+            <div class="terminal">
+              <div class="terminal-bar">
+                <span class="terminal-title">Terminal komutu</span>
+                <span class="terminal-meta">Linux / Bash</span>
+              </div>
+              <div class="terminal-body">
+                <div class="command-row">
+                  <span class="prompt" aria-hidden="true">$</span>
+                  <pre><code id="install-command">curl -fsSL https://raw.githubusercontent.com/kinderlinux/PWFE/main/install.sh | bash</code></pre>
+                </div>
+                <p class="copy-status" id="copy-status" aria-live="polite"></p>
+              </div>
+              <div class="terminal-actions">
+                <p class="terminal-note">Komutu kopyalayıp terminale yapıştırarak kurulumu başlatabilirsiniz.</p>
+                <div class="terminal-btns">
+                  <button class="btn" type="button" id="copy-btn">Komutu kopyala</button>
+                  <a class="btn btn-primary" href="https://github.com/kinderlinux/PWFE" target="_blank" rel="noopener noreferrer">GitHub'da Görüntüle</a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="guvenlik" aria-labelledby="guvenlik-baslik" style="border-bottom:0;">
+      <div class="container">
+        <div class="section-head">
+          <p class="section-kicker">Güvenli kullanım notu</p>
+          <h2 id="guvenlik-baslik">Yerel ağınızda güvenle kullanın.</h2>
+        </div>
+        <div class="note-box">
+          <h3>Güvendiğiniz ağlarda kullanmanız önerilir.</h3>
+          <p>
+            PWFE, yerel ağ içi kullanım için tasarlanmıştır. Güvendiğiniz ağlarda ve cihazlarda kullanın.
+            Mümkünse bağlantıyı TLS ile koruyarak daha güvenli bir erişim sağlayın.
           </p>
-        </div>
-
-        <div class="bento">
-          <article class="card card--7" data-reveal style="--d: 40ms">
-            <div class="card__top">
-              <svg class="card__icon" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                <path d="M4 26a12 12 0 1 1 24 0" stroke="currentColor" stroke-width="1.7"/>
-                <path d="m16 18 7-8" stroke="currentColor" stroke-width="1.7"/>
-                <circle cx="16" cy="18" r="2" fill="currentColor"/>
-                <path d="M4 26h24M8 22h2M22 22h2" stroke="currentColor" stroke-width="1.3"/>
-              </svg>
-              <span class="card__num">01</span>
-            </div>
-            <h3 data-i18n="f1Title">Hafif ve hızlı</h3>
-            <p data-i18n="f1Text">Go ile geliştirildi. Harici çalışma zamanı, paket yöneticisi ya da veritabanı istemez.</p>
-            <div class="card__visual">
-              <div class="card-stats">
-                <div class="card-stat">
-                  <strong>0</strong>
-                  <span data-i18n="f1Stat1">harici bağımlılık</span>
-                </div>
-                <div class="card-stat">
-                  <strong>2</strong>
-                  <span data-i18n="f1Stat2">çalıştırılabilir dosya</span>
-                </div>
-              </div>
-            </div>
-          </article>
-
-          <article class="card card--5" data-reveal style="--d: 80ms">
-            <div class="card__top">
-              <svg class="card__icon" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                <path d="M3 9h9l3 4h14v14H3z" stroke="currentColor" stroke-width="1.7"/>
-                <path d="M3 9V4h9l4 5" stroke="currentColor" stroke-width="1.7"/>
-                <path d="M12 20h8M16 16v8" stroke="currentColor" stroke-width="1.5"/>
-              </svg>
-              <span class="card__num">02</span>
-            </div>
-            <h3 data-i18n="f2Title">Kolay klasör paylaşımı</h3>
-            <p data-i18n="f2Text">Paylaşılacak klasörleri web panelinden ekle, çıkar. Sunucu tarafında yapılandırma dosyası düzenlemek yok.</p>
-            <div class="card__visual">
-              <div class="mini-folders">
-                <div class="mini-row">
-                  <svg viewBox="0 0 16 14" fill="none" aria-hidden="true"><path d="M1 4h5l1.6 2H15v7H1z" stroke="currentColor" stroke-width="1.2"/><path d="M1 4V1h5l2 3" stroke="currentColor" stroke-width="1.2"/></svg>
-                  <span data-i18n="folderDocs">Belgeler</span>
-                  <span class="mini-check" aria-hidden="true"></span>
-                </div>
-                <div class="mini-row">
-                  <svg viewBox="0 0 16 14" fill="none" aria-hidden="true"><path d="M1 4h5l1.6 2H15v7H1z" stroke="currentColor" stroke-width="1.2"/><path d="M1 4V1h5l2 3" stroke="currentColor" stroke-width="1.2"/></svg>
-                  <span data-i18n="folderPics">Fotoğraflar</span>
-                  <span class="mini-check" aria-hidden="true"></span>
-                </div>
-                <div class="mini-row">
-                  <svg viewBox="0 0 16 14" fill="none" aria-hidden="true"><path d="M1 4h5l1.6 2H15v7H1z" stroke="currentColor" stroke-width="1.2"/><path d="M1 4V1h5l2 3" stroke="currentColor" stroke-width="1.2"/></svg>
-                  <span data-i18n="folderArchive">Arşiv</span>
-                  <span class="mini-check" aria-hidden="true"></span>
-                </div>
-              </div>
-            </div>
-          </article>
-
-          <article class="card card--5" data-reveal style="--d: 40ms">
-            <div class="card__top">
-              <svg class="card__icon" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                <path d="M8 4h16v15H8z" stroke="currentColor" stroke-width="1.7"/>
-                <path d="M12 9h8M12 13h6" stroke="currentColor" stroke-width="1.4"/>
-                <path d="M16 19v7m-4-4 4 4 4-4M6 28h20" stroke="currentColor" stroke-width="1.7"/>
-              </svg>
-              <span class="card__num">03</span>
-            </div>
-            <h3 data-i18n="f3Title">Görüntüle ve indir</h3>
-            <p data-i18n="f3Text">Resim, PDF ve metin dosyalarını tarayıcıda önizle; gerisini tek tıkla indir. Tür, boyut ve tarih listede.</p>
-            <div class="card__visual">
-              <div class="mini-files">
-                <div class="mini-file">
-                  <span class="ftype ftype--jpg">JPG</span>
-                  <span>panda.jpg</span>
-                  <span class="dl" aria-hidden="true">↓</span>
-                </div>
-                <div class="mini-file">
-                  <span class="ftype ftype--pdf">PDF</span>
-                  <span data-i18n="miniFilePdf">fatura-ekim.pdf</span>
-                  <span class="dl" aria-hidden="true">↓</span>
-                </div>
-                <div class="mini-file">
-                  <span class="ftype ftype--mkv">MKV</span>
-                  <span>kayıt.mkv</span>
-                  <span class="dl" aria-hidden="true">↓</span>
-                </div>
-              </div>
-            </div>
-          </article>
-
-          <article class="card card--7 card--dark" data-reveal style="--d: 120ms">
-            <div class="card__top">
-              <svg class="card__icon" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                <path d="M27 10V4h-6M5 22v6h6" stroke="currentColor" stroke-width="1.7"/>
-                <path d="M26.6 12A12 12 0 0 0 6 8.6M5.4 20A12 12 0 0 0 26 23.4" stroke="currentColor" stroke-width="1.7"/>
-                <path d="M16 12v4l3 2" stroke="currentColor" stroke-width="1.5"/>
-              </svg>
-              <span class="card__num">04</span>
-            </div>
-            <h3 data-i18n="f4Title">Tek tıkla güncelleme</h3>
-            <p data-i18n="f4Text">Arayüzden şifreyi gir; güncelleyici kaynağı indirir, derler ve servisi yeniden başlatır. Ayrı süreç olduğu için sunucu kendini değiştirmez.</p>
-            <div class="card__visual">
-              <div class="pipeline">
-                <div class="pipe-step is-done">
-                  <i aria-hidden="true"></i>
-                  <span data-i18n="p1">Sürüm kontrolü</span>
-                  <span class="right">0.4s</span>
-                </div>
-                <div class="pipe-step is-done">
-                  <i aria-hidden="true"></i>
-                  <span data-i18n="p2">main.go + index.html indiriliyor</span>
-                  <span class="right">2/2</span>
-                </div>
-                <div class="pipe-step is-active">
-                  <i aria-hidden="true"></i>
-                  <span data-i18n="p3">go build — derleniyor</span>
-                  <span class="right" data-i18n="p3State">çalışıyor</span>
-                </div>
-                <div class="pipe-step">
-                  <i aria-hidden="true"></i>
-                  <span data-i18n="p4">systemctl restart pwfe.service</span>
-                  <span class="right" data-i18n="p4State">sırada</span>
-                </div>
-              </div>
-            </div>
-          </article>
-
-          <article class="card card--6" data-reveal style="--d: 40ms">
-            <div class="card__top">
-              <svg class="card__icon" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                <circle cx="16" cy="16" r="12" stroke="currentColor" stroke-width="1.7"/>
-                <path d="M4 16h24M16 4c3.4 3.6 5.2 7.5 5.2 12S19.4 24.4 16 28c-3.4-3.6-5.2-7.5-5.2-12S12.6 7.6 16 4Z" stroke="currentColor" stroke-width="1.7"/>
-              </svg>
-              <span class="card__num">05</span>
-            </div>
-            <h3 data-i18n="f5Title">Üç dil, tek arayüz</h3>
-            <p data-i18n="f5Text">Türkçe, İngilizce ve Almanca. Dil seçimi tarayıcıda saklanır; her açılışta yeniden seçmek gerekmez.</p>
-            <div class="card__visual">
-              <div class="lang-chips" aria-hidden="true">
-                <span class="lang-chip lang-chip--active">TR</span>
-                <span class="lang-chip">EN</span>
-                <span class="lang-chip">DE</span>
-              </div>
-              <div class="hello">
-                <span data-i18n="helloWord">Merhaba</span>
-                <small data-i18n="helloNote">3 arayüz dili</small>
-              </div>
-            </div>
-          </article>
-
-          <article class="card card--6" data-reveal style="--d: 80ms">
-            <div class="card__top">
-              <svg class="card__icon" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                <path d="M5 6h22v20H5z" stroke="currentColor" stroke-width="1.7"/>
-                <path d="m9 12 4 4-4 4M16 20h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/>
-              </svg>
-              <span class="card__num">06</span>
-            </div>
-            <h3 data-i18n="f6Title">Açılışta hazır</h3>
-            <p data-i18n="f6Text">systemd birimi olarak çalışır. Sunucu açıldığında servis kendiliğinden devreye girer, kullanıcı oturumu gerekmez.</p>
-            <div class="card__visual">
-              <div class="service-snippet" aria-hidden="true">
-                <div><span class="dim">$</span> systemctl status pwfe</div>
-                <div><span class="ok">●</span> <span class="name">pwfe.service</span> <span class="dim">— Panda Web File Explorer</span></div>
-                <div>&nbsp;&nbsp;&nbsp;Active: <span class="ok">active (running)</span> <span class="dim">since Sun 09:14</span></div>
-                <div>&nbsp;&nbsp;&nbsp;Main PID: 1183 <span class="dim">(pwfe)</span></div>
-              </div>
-            </div>
-          </article>
-        </div>
-      </div>
-    </section>
-    <section class="specs" id="specs">
-      <div class="page">
-        <div class="specs__grid">
-          <div data-reveal>
-            <p class="eyebrow" data-i18n="specsEyebrow">Künye</p>
-            <h2>
-              <span data-i18n="specsTitleA">Sessiz, küçük,</span>
-              <em data-i18n="specsTitleB">kendi ağında.</em>
-            </h2>
-            <p data-i18n="specsText">
-              PWFE bir bulut servisi değil. Yerel ağındaki bir makinede çalışır,
-              yalnızca paylaştığın klasörleri gösterir ve işi bitince sessizce bekler.
-            </p>
-
-            <div class="spec-stats">
-              <div class="spec-stat">
-                <strong>0</strong>
-                <span data-i18n="stat1Label">harici bağımlılık</span>
-              </div>
-              <div class="spec-stat">
-                <strong>7933</strong>
-                <span data-i18n="stat2Label">varsayılan port</span>
-              </div>
-              <div class="spec-stat">
-                <strong>3</strong>
-                <span data-i18n="stat3Label">arayüz dili</span>
-              </div>
-            </div>
-          </div>
-
-          <dl class="spec-table" data-reveal style="--d: 100ms">
-            <div class="spec-row">
-              <dt data-i18n="specRuntime">Çalışma zamanı</dt>
-              <dd>Go 1.18+</dd>
-            </div>
-            <div class="spec-row">
-              <dt data-i18n="specUi">Arayüz</dt>
-              <dd data-i18n="specUiValue">Tek HTML dosyası</dd>
-            </div>
-            <div class="spec-row">
-              <dt data-i18n="specBinaries">Binary'ler</dt>
-              <dd>pwfe + pwfe-update</dd>
-            </div>
-            <div class="spec-row">
-              <dt data-i18n="specService">Servis</dt>
-              <dd>systemd <span class="tag">root</span></dd>
-            </div>
-            <div class="spec-row">
-              <dt data-i18n="specUpdate">Güncelleme</dt>
-              <dd data-i18n="specUpdateValue">GitHub üzerinden, şifreli</dd>
-            </div>
-            <div class="spec-row">
-              <dt data-i18n="specConfig">Yapılandırma</dt>
-              <dd>config.json</dd>
-            </div>
-            <div class="spec-row">
-              <dt data-i18n="specPlatform">Platform</dt>
-              <dd>Linux <span class="tag">systemd</span></dd>
-            </div>
-            <div class="spec-row">
-              <dt data-i18n="specLicense">Lisans</dt>
-              <dd>AGPL-3.0</dd>
-            </div>
-            <div class="spec-row">
-              <dt data-i18n="specNetwork">Ağ</dt>
-              <dd data-i18n="specNetworkValue">Yerel ağ · 7933</dd>
-            </div>
-          </dl>
-        </div>
-      </div>
-    </section>
-
-    <section class="section install" id="install">
-      <div class="page">
-        <div class="install__grid">
-          <div data-reveal>
-            <p class="eyebrow" data-i18n="installEyebrow">Kurulum</p>
-            <h2>
-              <span data-i18n="installTitleA">Tek komut.</span>
-              <em data-i18n="installTitleB">Sonra tarayıcı.</em>
-            </h2>
-            <p class="install__intro" data-i18n="installText">
-              Arch Linux için resmî kurulum betiği bağımlılıkları kontrol eder, iki binary'yi derler,
-              systemd servislerini kurar ve arayüzü açar. Depoyu klonlamak gerekmez.
-            </p>
-
-            <ol class="steps">
-              <li class="step">
-                <span class="step__num">01</span>
-                <div>
-                  <h3 data-i18n="step1Title">Betiği çalıştır</h3>
-                  <p data-i18n="step1Text">Tek satırlık kurulum betiğini çalıştır. Bağımlılıkları ve servisleri kendisi kurar.</p>
-                </div>
-              </li>
-              <li class="step">
-                <span class="step__num">02</span>
-                <div>
-                  <h3 data-i18n="step2Title">Güncelleme şifresini belirle</h3>
-                  <p data-i18n="step2Text">İlk kurulumda güncelleme şifresi sorulur. Dosya erişiminde şifre yoktur.</p>
-                </div>
-              </li>
-              <li class="step">
-                <span class="step__num">03</span>
-                <div>
-                  <h3 data-i18n="step3Title">Tarayıcıyı aç</h3>
-                  <p data-i18n="step3Text">Sunucu IP'si ve 7933 portuna git. Ayarlar'dan paylaşacağın klasörleri seç.</p>
-                </div>
-              </li>
-            </ol>
-
-            <a class="readme-link" href="https://github.com/kinderlinux/PWFE#readme" target="_blank" rel="noopener noreferrer">
-              <span data-i18n="readmeLink">README'yi oku</span>
-              <span aria-hidden="true">↗</span>
-            </a>
-          </div>
-
-          <div class="terminal" data-reveal style="--d: 90ms">
-            <div class="terminal__bar">
-              <span class="traffic" aria-hidden="true"><i></i><i></i><i></i></span>
-              <span class="terminal__title" data-i18n="terminalTitle">bash — ~/pwfe</span>
-              <button class="copy-btn" id="copy-btn" type="button">
-                <svg viewBox="0 0 12 12" fill="none" aria-hidden="true">
-                  <rect x="3.5" y="1.5" width="6.5" height="7.5" stroke="currentColor" stroke-width="1.1"/>
-                  <path d="M2 4v6.5h6.5" stroke="currentColor" stroke-width="1.1"/>
-                </svg>
-                <span class="copy-label" data-i18n="copyLabel">Kopyala</span>
-              </button>
-              <span class="sr-only" id="copy-status" aria-live="polite"></span>
-            </div>
-
-            <div class="terminal__body" id="terminal-body">
-              <div class="tline"><span class="prompt">$</span><span class="cmd">curl -fsSL https://raw.githubusercontent.com/kinderlinux/PWFE/main/install.sh | sudo bash</span></div>
-              <div class="terminal__note"># → http://&lt;SUNUCU_IP&gt;:7933</div>
-              <span class="cursor" aria-hidden="true"></span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="final">
-      <div class="page">
-        <div class="final__inner">
-          <p class="eyebrow" data-i18n="finalEyebrow">Son</p>
-          <h2>
-            <span data-i18n="finalTitleA">Dosyaların</span>
-            <em data-i18n="finalTitleB">seni bekliyor.</em>
-          </h2>
-          <p data-i18n="finalText">
-            Kurulumdan sonra tarayıcını aç, yerel adresi yaz. Bulut yok, hesap yok;
-            dosyaların ev ağından dışarı çıkmaz.
-          </p>
-          <div class="final__actions">
-            <a class="button" href="https://github.com/kinderlinux/PWFE" target="_blank" rel="noopener noreferrer">
-              <span data-i18n="finalButton">GitHub'da yıldızla</span>
-              <span class="arrow" aria-hidden="true">★</span>
-            </a>
-          </div>
+          <a class="note-link" href="https://github.com/kinderlinux/PWFE" target="_blank" rel="noopener noreferrer">GitHub'da daha fazla bilgi</a>
         </div>
       </div>
     </section>
   </main>
 
   <footer class="site-footer">
-    <div class="page">
-      <div class="footer__top">
-        <div>
-          <div class="footer__brand">
-            <svg viewBox="0 0 40 32" fill="none" aria-hidden="true">
-              <path d="M2 10h12l4 5h20v15H2z" stroke="currentColor" stroke-width="2.2"/>
-              <path d="M2 10V4h12l4 6" stroke="currentColor" stroke-width="2.2"/>
-              <circle cx="15" cy="22" r="2" fill="currentColor"/>
-              <circle cx="27" cy="22" r="2" fill="currentColor"/>
-              <path d="M18 26c1.4 1.4 4.6 1.4 6 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-            </svg>
-            <span>
-              <strong>PWFE</strong>
-              <span>Panda Web File Explorer</span>
-            </span>
-          </div>
-          <p class="footer__note" data-i18n="footerNote">
-            Yerel ağında çalışan, kendi kendine yeten bir dosya gezgini.
-            Bulut yok, hesap yok, dışarıya giden veri yok.
-          </p>
-        </div>
-
-        <div class="footer__links">
-          <a href="https://github.com/kinderlinux/PWFE" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
-          <a href="https://github.com/kinderlinux/PWFE#readme" target="_blank" rel="noopener noreferrer">README ↗</a>
-          <a href="https://github.com/kinderlinux/PWFE/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">AGPL-3.0 ↗</a>
-          <a href="#top" data-i18n="backTop">Yukarı ↑</a>
-        </div>
+    <div class="container footer-inner">
+      <div>
+        <p class="footer-title">Panda Web File Explorer (PWFE)</p>
+        <p class="footer-text">KinderLinux tarafından <i>&lt;3</i> ile geliştirildi.</p>
+        <p class="footer-text">Lisans: AGPL-3.0</p>
       </div>
-
-      <div class="footer__bottom">
-        <span>© 2026 KinderLinux · <span data-i18n="footerBy">PWFE</span></span>
-        <span data-i18n="footerTag">Yerel ağ · bulut yok</span>
-        <span class="stamp">LOCAL ONLY</span>
+      <div class="footer-links" aria-label="Alt bağlantılar">
+        <a href="#ne-ise-yarar">Ne işe yarar?</a>
+        <a href="#kurulum">Kurulum</a>
+        <a href="#ozellikler">Özellikler</a>
+        <a href="https://github.com/kinderlinux/PWFE" target="_blank" rel="noopener noreferrer">GitHub</a>
       </div>
     </div>
   </footer>
+
   <script>
-    const translations = {
-      tr: {
-        pageTitle: "Panda Web File Explorer — KinderLinux",
-        skip: "İçeriğe geç",
-        toplineLeft: "Yerel ağ için dosya gezgini",
-        toplineRight: "AGPL-3.0 · kinderlinux",
-        navFeatures: "Özellikler",
-        navSpecs: "Künye",
-        navInstall: "Kurulum",
-        navLabel: "Ana menü",
-        languageLabel: "Dil seçimi",
-        previewLabel: "PWFE dosya gezgini arayüz önizlemesi",
-        starLabel: "Yıldızla",
-        themeToDark: "Karanlık temaya geç",
-        themeToLight: "Aydınlık temaya geç",
-        heroEyebrow: "Kendi barındırdığın · Go · systemd",
-        heroTitleA: "Dosyalarına",
-        heroTitleB: "tarayıcıdan",
-        heroTitleC: "eriş.",
-        heroText: "Yerel ağında çalışan, hafif ve sade bir dosya gezgini. Klasörlerini paylaş, dosyalarını tarayıcıdan görüntüle ve indir. Bulut yok, hesap yok, dışarıya giden veri yok.",
-        ctaInstall: "Kuruluma geç",
-        ctaGithub: "GitHub deposu",
-        meta1: "İki binary",
-        meta2: "Sıfır bağımlılık",
-        meta3: "Port 7933",
-        tabBrowse: "gezgin",
-        tabUpdate: "güncelleme",
-        sideLabel: "Paylaşılan",
-        folderShared: "Paylaşılan",
-        folderDocs: "Belgeler",
-        folderPics: "Fotoğraflar",
-        folderVideo: "Videolar",
-        folderMusic: "Müzik",
-        folderArchive: "Arşiv",
-        searchLabel: "Ara…",
-        tableName: "Ad",
-        tableType: "Tür",
-        tableSize: "Boyut",
-        tableDate: "Tarih",
-        tableAction: "İndir",
-        footStatus: "Bağlı · 5 öğe",
-        footSize: "18,4 MB",
-        noteTitle: "İki binary.",
-        noteText: "pwfe + pwfe-update. Kendi ağında, kendi portunda.",
-        m1: "Klasör paylaşımı",
-        m2: "Dosya önizleme",
-        m3: "Tek tık güncelleme",
-        m4: "systemd",
-        m5: "3 dil",
-        m6: "Sıfır bağımlılık",
-        featuresEyebrow: "Özellikler · 01—06",
-        featuresTitleA: "Gereken her şey.",
-        featuresTitleB: "Fazlası değil.",
-        featuresIntro: "Dosya paylaşımı için sade bir arayüz ve temel araçlar. Süs değil, iş gören altı parça.",
-        f1Title: "Hafif ve hızlı",
-        f1Text: "Go ile geliştirildi. Sunucu (pwfe) ve güncelleyici (pwfe-update) harici çalışma zamanı, paket yöneticisi ya da veritabanı istemez.",
-        f1Stat1: "harici bağımlılık",
-        f1Stat2: "çalıştırılabilir dosya",
-        f2Title: "Kolay klasör paylaşımı",
-        f2Text: "Paylaşılacak klasörleri web panelinden ekle, çıkar. Sunucu tarafında yapılandırma dosyası düzenlemek yok.",
-        f3Title: "Görüntüle ve indir",
-        f3Text: "Resim, PDF ve metin dosyalarını tarayıcıda önizle; gerisini tek tıkla indir. Tür, boyut ve tarih listede.",
-        miniFilePdf: "fatura-ekim.pdf",
-        f4Title: "Tek tıkla güncelleme",
-        f4Text: "Arayüzden şifreyi gir; güncelleyici kaynağı indirir, derler ve servisi yeniden başlatır. Ayrı süreç olduğu için sunucu kendini değiştirmez.",
-        p1: "Sürüm kontrolü",
-        p2: "main.go + index.html indiriliyor",
-        p3: "go build — derleniyor",
-        p3State: "çalışıyor",
-        p4: "systemctl restart pwfe.service",
-        p4State: "sırada",
-        f5Title: "Üç dil, tek arayüz",
-        f5Text: "Türkçe, İngilizce ve Almanca. Dil seçimi tarayıcıda saklanır; her açılışta yeniden seçmek gerekmez.",
-        helloWord: "Merhaba",
-        helloNote: "3 arayüz dili",
-        f6Title: "Açılışta hazır",
-        f6Text: "systemd birimi olarak çalışır. Sunucu açıldığında servis kendiliğinden devreye girer, kullanıcı oturumu gerekmez.",
-        specsEyebrow: "Künye",
-        specsTitleA: "Sessiz, küçük,",
-        specsTitleB: "kendi ağında.",
-        specsText: "PWFE bir bulut servisi değil. Yerel ağındaki bir makinede çalışır, yalnızca paylaştığın klasörleri gösterir ve işi bitince sessizce bekler.",
-        stat1Label: "harici bağımlılık",
-        stat2Label: "varsayılan port",
-        stat3Label: "arayüz dili",
-        specRuntime: "Çalışma zamanı",
-        specUi: "Arayüz",
-        specUiValue: "Tek HTML dosyası",
-        specBinaries: "Binary'ler",
-        specService: "Servis",
-        specUpdate: "Güncelleme",
-        specUpdateValue: "GitHub üzerinden, şifreli",
-        specConfig: "Yapılandırma",
-        specPlatform: "Platform",
-        specLicense: "Lisans",
-        specNetwork: "Ağ",
-        specNetworkValue: "Yerel ağ · 7933",
-        installEyebrow: "Kurulum",
-        installTitleA: "Tek komut.",
-        installTitleB: "Sonra tarayıcı.",
-        installText: "Arch Linux için resmî kurulum betiği bağımlılıkları kontrol eder, iki binary'yi derler, systemd servislerini kurar ve arayüzü açar. Depoyu klonlamak gerekmez.",
-        step1Title: "Betiği çalıştır",
-        step1Text: "Tek satırlık kurulum betiğini çalıştır. Bağımlılıkları ve servisleri kendisi kurar.",
-        step2Title: "Güncelleme şifresini belirle",
-        step2Text: "İlk kurulumda güncelleme şifresi sorulur. Dosya erişiminde şifre yoktur.",
-        step3Title: "Tarayıcıyı aç",
-        step3Text: "Sunucu IP'si ve 7933 portuna git. Ayarlar'dan paylaşacağın klasörleri seç.",
-        readmeLink: "README'yi oku",
-        terminalTitle: "bash — ~/pwfe",
-        copyLabel: "Kopyala",
-        copiedLabel: "Kopyalandı",
-        finalEyebrow: "Son",
-        finalTitleA: "Dosyaların",
-        finalTitleB: "seni bekliyor.",
-        finalText: "Kurulumdan sonra tarayıcını aç, yerel adresi yaz. Bulut yok, hesap yok; dosyaların ev ağından dışarı çıkmaz.",
-        finalButton: "GitHub'da yıldızla",
-        footerNote: "Yerel ağında çalışan, kendi kendine yeten bir dosya gezgini. Bulut yok, hesap yok, dışarıya giden veri yok.",
-        backTop: "Yukarı ↑",
-        footerBy: "PWFE",
-        footerTag: "Yerel ağ · bulut yok"
-      },
+    (function () {
+      var btn = document.getElementById('copy-btn');
+      var status = document.getElementById('copy-status');
+      var command = 'curl -fsSL https://raw.githubusercontent.com/kinderlinux/PWFE/main/install.sh | bash';
+      if (!btn || !status) return;
 
-      en: {
-        pageTitle: "Panda Web File Explorer — KinderLinux",
-        skip: "Skip to content",
-        toplineLeft: "A file explorer for your local network",
-        toplineRight: "AGPL-3.0 · kinderlinux",
-        navFeatures: "Features",
-        navSpecs: "Spec sheet",
-        navInstall: "Install",
-        navLabel: "Main menu",
-        languageLabel: "Language",
-        previewLabel: "Preview of the PWFE file explorer interface",
-        starLabel: "Star",
-        themeToDark: "Switch to dark theme",
-        themeToLight: "Switch to light theme",
-        heroEyebrow: "Self-hosted · Go · systemd",
-        heroTitleA: "Your files,",
-        heroTitleB: "in the browser",
-        heroTitleC: ".",
-        heroText: "A lightweight, simple file explorer for your local network. Share folders, preview and download files from a browser. No cloud, no account, no data leaving your network.",
-        ctaInstall: "Get started",
-        ctaGithub: "GitHub repository",
-        meta1: "Two binaries",
-        meta2: "No dependencies",
-        meta3: "Port 7933",
-        tabBrowse: "browse",
-        tabUpdate: "update",
-        sideLabel: "Shared",
-        folderShared: "Shared",
-        folderDocs: "Documents",
-        folderPics: "Photos",
-        folderVideo: "Videos",
-        folderMusic: "Music",
-        folderArchive: "Archive",
-        searchLabel: "Search…",
-        tableName: "Name",
-        tableType: "Type",
-        tableSize: "Size",
-        tableDate: "Date",
-        tableAction: "Download",
-        footStatus: "Connected · 5 items",
-        footSize: "18.4 MB",
-        noteTitle: "Two binaries.",
-        noteText: "pwfe + pwfe-update. Your network, your port.",
-        m1: "Folder sharing",
-        m2: "File preview",
-        m3: "One-click updates",
-        m4: "systemd",
-        m5: "3 languages",
-        m6: "Zero dependencies",
-        featuresEyebrow: "Features · 01—06",
-        featuresTitleA: "Everything you need.",
-        featuresTitleB: "Nothing more.",
-        featuresIntro: "A straightforward interface and the essentials for sharing files. Six parts that do the work — no decoration.",
-        f1Title: "Lightweight and fast",
-        f1Text: "Built with Go. The server (pwfe) and updater (pwfe-update) need no external runtime, package manager or database.",
-        f1Stat1: "external dependencies",
-        f1Stat2: "executables",
-        f2Title: "Easy folder sharing",
-        f2Text: "Add or remove shared folders from the web panel. No editing config files on the server.",
-        f3Title: "Preview and download",
-        f3Text: "Preview images, PDFs and text files in the browser; download the rest in one click. Type, size and date in the list.",
-        miniFilePdf: "invoice-october.pdf",
-        f4Title: "One-click updates",
-        f4Text: "Enter the password in the interface; the updater downloads the source, builds it and restarts the service. A separate process means the server never rewrites itself.",
-        p1: "Version check",
-        p2: "Downloading main.go + index.html",
-        p3: "go build — compiling",
-        p3State: "running",
-        p4: "systemctl restart pwfe.service",
-        p4State: "queued",
-        f5Title: "Three languages, one interface",
-        f5Text: "Turkish, English and German. Your choice is stored in the browser, so you don't pick it again on every visit.",
-        helloWord: "Hello",
-        helloNote: "3 interface languages",
-        f6Title: "Ready at boot",
-        f6Text: "Runs as a systemd unit. The service comes up when the machine boots; no user session required.",
-        specsEyebrow: "Spec sheet",
-        specsTitleA: "Quiet, small,",
-        specsTitleB: "on your own network.",
-        specsText: "PWFE is not a cloud service. It runs on a machine on your local network, shows only the folders you share, and waits quietly when it's done.",
-        stat1Label: "external dependencies",
-        stat2Label: "default port",
-        stat3Label: "interface languages",
-        specRuntime: "Runtime",
-        specUi: "Interface",
-        specUiValue: "Single HTML file",
-        specBinaries: "Binaries",
-        specService: "Service",
-        specUpdate: "Updates",
-        specUpdateValue: "From GitHub, password-protected",
-        specConfig: "Configuration",
-        specPlatform: "Platform",
-        specLicense: "License",
-        specNetwork: "Network",
-        specNetworkValue: "Local network · 7933",
-        installEyebrow: "Install",
-        installTitleA: "One command.",
-        installTitleB: "Then the browser.",
-        installText: "The official installer for Arch Linux checks dependencies, builds both binaries, sets up the systemd services and opens the interface. No need to clone the repository.",
-        step1Title: "Run the script",
-        step1Text: "Run the one-line installer. It sets up dependencies and services for you.",
-        step2Title: "Set the update password",
-        step2Text: "The first install asks for an update password. File access stays password-free.",
-        step3Title: "Open the browser",
-        step3Text: "Go to the server IP on port 7933. Pick the folders to share in Settings.",
-        readmeLink: "Read the README",
-        terminalTitle: "bash — ~/pwfe",
-        copyLabel: "Copy",
-        copiedLabel: "Copied",
-        finalEyebrow: "End",
-        finalTitleA: "Your files are",
-        finalTitleB: "waiting.",
-        finalText: "After installing, open your browser and enter the local address. No cloud, no account; your files never leave the home network.",
-        finalButton: "Star on GitHub",
-        footerNote: "A self-contained file explorer for your local network. No cloud, no account, no data going out.",
-        backTop: "Back to top ↑",
-        footerBy: "PWFE",
-        footerTag: "Local network · no cloud"
-      },
-
-      de: {
-        pageTitle: "Panda Web File Explorer — KinderLinux",
-        skip: "Zum Inhalt springen",
-        toplineLeft: "Ein Dateibrowser für dein lokales Netzwerk",
-        toplineRight: "AGPL-3.0 · kinderlinux",
-        navFeatures: "Funktionen",
-        navSpecs: "Datenblatt",
-        navInstall: "Installation",
-        navLabel: "Hauptmenü",
-        languageLabel: "Sprache",
-        previewLabel: "Vorschau der PWFE-Dateibrowser-Oberfläche",
-        starLabel: "Markieren",
-        themeToDark: "Zum dunklen Design wechseln",
-        themeToLight: "Zum hellen Design wechseln",
-        heroEyebrow: "Selbst gehostet · Go · systemd",
-        heroTitleA: "Greife über den",
-        heroTitleB: "Browser",
-        heroTitleC: "auf deine Dateien zu.",
-        heroText: "Ein schlanker, einfacher Dateibrowser für dein lokales Netzwerk. Ordner freigeben, Dateien im Browser ansehen und herunterladen. Keine Cloud, kein Konto, keine Daten nach außen.",
-        ctaInstall: "Zur Installation",
-        ctaGithub: "GitHub-Repository",
-        meta1: "Zwei Binaries",
-        meta2: "Keine Abhängigkeiten",
-        meta3: "Port 7933",
-        tabBrowse: "browser",
-        tabUpdate: "update",
-        sideLabel: "Freigegeben",
-        folderShared: "Freigegeben",
-        folderDocs: "Dokumente",
-        folderPics: "Fotos",
-        folderVideo: "Videos",
-        folderMusic: "Musik",
-        folderArchive: "Archiv",
-        searchLabel: "Suchen…",
-        tableName: "Name",
-        tableType: "Typ",
-        tableSize: "Größe",
-        tableDate: "Datum",
-        tableAction: "Herunterladen",
-        footStatus: "Verbunden · 5 Einträge",
-        footSize: "18,4 MB",
-        noteTitle: "Zwei Binaries.",
-        noteText: "pwfe + pwfe-update. Dein Netzwerk, dein Port.",
-        m1: "Ordnerfreigabe",
-        m2: "Dateivorschau",
-        m3: "Update mit einem Klick",
-        m4: "systemd",
-        m5: "3 Sprachen",
-        m6: "Keine Abhängigkeiten",
-        featuresEyebrow: "Funktionen · 01—06",
-        featuresTitleA: "Alles Nötige.",
-        featuresTitleB: "Nicht mehr.",
-        featuresIntro: "Eine einfache Oberfläche und die wichtigsten Werkzeuge für Dateifreigabe. Sechs Teile, die arbeiten — keine Dekoration.",
-        f1Title: "Schlank und schnell",
-        f1Text: "Mit Go entwickelt. Server (pwfe) und Updater (pwfe-update) brauchen keine externe Laufzeit, keinen Paketmanager und keine Datenbank.",
-        f1Stat1: "externe Abhängigkeiten",
-        f1Stat2: "ausführbare Dateien",
-        f2Title: "Ordner einfach freigeben",
-        f2Text: "Freigegebene Ordner im Webpanel hinzufügen oder entfernen. Keine Konfigurationsdatei auf dem Server bearbeiten.",
-        f3Title: "Ansehen und herunterladen",
-        f3Text: "Bilder, PDFs und Textdateien im Browser ansehen; alles andere mit einem Klick herunterladen. Typ, Größe und Datum in der Liste.",
-        miniFilePdf: "rechnung-oktober.pdf",
-        f4Title: "Update mit einem Klick",
-        f4Text: "Passwort in der Oberfläche eingeben; der Updater lädt den Quellcode, kompiliert ihn und startet den Dienst neu. Als eigener Prozess überschreibt sich der Server nicht selbst.",
-        p1: "Versionsprüfung",
-        p2: "main.go + index.html werden geladen",
-        p3: "go build — kompilieren",
-        p3State: "läuft",
-        p4: "systemctl restart pwfe.service",
-        p4State: "wartet",
-        f5Title: "Drei Sprachen, eine Oberfläche",
-        f5Text: "Türkisch, Englisch und Deutsch. Die Auswahl wird im Browser gespeichert und muss nicht bei jedem Besuch neu getroffen werden.",
-        helloWord: "Hallo",
-        helloNote: "3 Oberflächensprachen",
-        f6Title: "Beim Start bereit",
-        f6Text: "Läuft als systemd-Unit. Der Dienst startet beim Booten; keine Benutzersitzung nötig.",
-        specsEyebrow: "Datenblatt",
-        specsTitleA: "Leise, klein,",
-        specsTitleB: "in deinem Netzwerk.",
-        specsText: "PWFE ist kein Cloud-Dienst. Es läuft auf einem Rechner in deinem lokalen Netzwerk, zeigt nur die freigegebenen Ordner und wartet danach still.",
-        stat1Label: "externe Abhängigkeiten",
-        stat2Label: "Standardport",
-        stat3Label: "Oberflächensprachen",
-        specRuntime: "Laufzeit",
-        specUi: "Oberfläche",
-        specUiValue: "Eine HTML-Datei",
-        specBinaries: "Binaries",
-        specService: "Dienst",
-        specUpdate: "Updates",
-        specUpdateValue: "Über GitHub, passwortgeschützt",
-        specConfig: "Konfiguration",
-        specPlatform: "Plattform",
-        specLicense: "Lizenz",
-        specNetwork: "Netzwerk",
-        specNetworkValue: "Lokales Netzwerk · 7933",
-        installEyebrow: "Installation",
-        installTitleA: "Ein Befehl.",
-        installTitleB: "Dann der Browser.",
-        installText: "Das offizielle Installationsskript für Arch Linux prüft Abhängigkeiten, kompiliert beide Binaries, richtet die systemd-Dienste ein und öffnet die Oberfläche. Das Repository muss nicht geklont werden.",
-        step1Title: "Skript ausführen",
-        step1Text: "Einzeiler ausführen. Abhängigkeiten und Dienste werden automatisch eingerichtet.",
-        step2Title: "Update-Passwort festlegen",
-        step2Text: "Bei der ersten Installation wird ein Update-Passwort abgefragt. Der Dateizugriff bleibt ohne Passwort.",
-        step3Title: "Browser öffnen",
-        step3Text: "Server-IP und Port 7933 aufrufen. In den Einstellungen die freizugebenden Ordner wählen.",
-        readmeLink: "README lesen",
-        terminalTitle: "bash — ~/pwfe",
-        copyLabel: "Kopieren",
-        copiedLabel: "Kopiert",
-        finalEyebrow: "Ende",
-        finalTitleA: "Deine Dateien",
-        finalTitleB: "warten.",
-        finalText: "Nach der Installation den Browser öffnen und die lokale Adresse eingeben. Keine Cloud, kein Konto; deine Dateien verlassen das Heimnetz nicht.",
-        finalButton: "Auf GitHub markieren",
-        footerNote: "Ein eigenständiger Dateibrowser für dein lokales Netzwerk. Keine Cloud, kein Konto, keine Daten nach außen.",
-        backTop: "Nach oben ↑",
-        footerBy: "PWFE",
-        footerTag: "Lokales Netzwerk · keine Cloud"
-      }
-    };
-    const languageSelect = document.getElementById("language");
-    const copyButton = document.getElementById("copy-btn");
-    const copyStatus = document.getElementById("copy-status");
-    const copyLabel = document.querySelector(".copy-label");
-    const themeToggle = document.getElementById("theme-toggle");
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-    let currentLanguage = "tr";
-    let copied = false;
-    let copyTimer = null;
-
-    function syncThemeToggle() {
-      if (!themeToggle) return;
-      const dictionary = translations[currentLanguage] || translations.tr;
-      const isDark = document.documentElement.dataset.theme === "dark";
-      const label = isDark ? dictionary.themeToLight : dictionary.themeToDark;
-      themeToggle.setAttribute("aria-label", label);
-      themeToggle.title = label;
-    }
-
-    function applyTheme(theme, persist) {
-      document.documentElement.dataset.theme = theme === "dark" ? "dark" : "light";
-      if (persist) {
-        try { localStorage.setItem("pwfe-theme", theme); } catch (_) {}
-      }
-      syncThemeToggle();
-    }
-
-    function setLanguage(language) {
-      const dictionary = translations[language] || translations.tr;
-      currentLanguage = translations[language] ? language : "tr";
-
-      document.documentElement.lang = currentLanguage;
-      document.title = dictionary.pageTitle;
-
-      document.querySelectorAll("[data-i18n]").forEach(element => {
-        const key = element.dataset.i18n;
-        if (dictionary[key] !== undefined) element.textContent = dictionary[key];
-      });
-
-      document.querySelectorAll("[data-i18n-aria]").forEach(element => {
-        const key = element.dataset.i18nAria;
-        if (dictionary[key] !== undefined) element.setAttribute("aria-label", dictionary[key]);
-      });
-
-      if (copyLabel) {
-        copyLabel.textContent = copied ? dictionary.copiedLabel : dictionary.copyLabel;
-      }
-
-      syncThemeToggle();
-
-      try {
-        localStorage.setItem("pwfe-language", currentLanguage);
-      } catch (_) {}
-    }
-
-    if (themeToggle) {
-      applyTheme(document.documentElement.dataset.theme || "light", false);
-      themeToggle.addEventListener("click", () => {
-        applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark", true);
-      });
-    }
-
-    if (languageSelect) {
-      languageSelect.addEventListener("change", event => {
-        setLanguage(event.target.value);
-      });
-
-      try {
-        const savedLanguage = localStorage.getItem("pwfe-language");
-        if (savedLanguage && translations[savedLanguage]) {
-          languageSelect.value = savedLanguage;
-        }
-      } catch (_) {}
-
-      setLanguage(languageSelect.value);
-    }
-
-    // GitHub yıldız sayısı
-    (async function loadStars() {
-      const countElement = document.getElementById("star-count");
-      if (!countElement) return;
-
-      try {
-        const response = await fetch("https://api.github.com/repos/kinderlinux/PWFE", {
-          headers: { Accept: "application/vnd.github+json" }
-        });
-        if (!response.ok) throw new Error("GitHub API unavailable");
-
-        const repository = await response.json();
-        countElement.textContent = Number(repository.stargazers_count).toLocaleString();
-        countElement.title = repository.stargazers_count + " GitHub stars";
-      } catch (_) {
-        countElement.textContent = "—";
-        countElement.title = "Star count unavailable";
-      }
-    })();
-
-    // Sürüm numarası version.txt dosyasından okunur; site her sürümde güncellenmez.
-    (async function loadVersion() {
-      const versionElements = document.querySelectorAll("[data-version]");
-      if (!versionElements.length) return;
-
-      try {
-        const response = await fetch("https://raw.githubusercontent.com/kinderlinux/PWFE/main/version.txt", {
-          cache: "no-store"
-        });
-        if (!response.ok) throw new Error("version.txt unavailable");
-
-        const version = (await response.text()).trim().split(/\s+/)[0];
-        if (!/^\d+$/.test(version)) throw new Error("invalid version");
-
-        versionElements.forEach(element => {
-          element.textContent = version;
-        });
-      } catch (_) {
-        versionElements.forEach(element => {
-          element.textContent = "—";
-        });
-      }
-    })();
-
-    // Kopyalama
-    const copyText = "curl -fsSL https://raw.githubusercontent.com/kinderlinux/PWFE/main/install.sh | sudo bash";
-
-    function fallbackCopy(text) {
-      const area = document.createElement("textarea");
-      area.value = text;
-      area.setAttribute("readonly", "");
-      area.style.position = "fixed";
-      area.style.opacity = "0";
-      document.body.appendChild(area);
-      area.select();
-      try { document.execCommand("copy"); } catch (_) {}
-      document.body.removeChild(area);
-    }
-
-    if (copyButton && copyLabel) {
-      copyButton.addEventListener("click", async () => {
+      btn.addEventListener('click', async function () {
         try {
-          await navigator.clipboard.writeText(copyText);
-        } catch (_) {
-          fallbackCopy(copyText);
+          await navigator.clipboard.writeText(command);
+          status.textContent = 'Komut kopyalandı. Terminale yapıştırarak kurulumu başlatabilirsiniz.';
+          btn.textContent = 'Kopyalandı';
+          setTimeout(function () {
+            btn.textContent = 'Komutu kopyala';
+            status.textContent = '';
+          }, 2200);
+        } catch (err) {
+          status.textContent = 'Kopyalama tamamlanamadı. Komutu manuel olarak seçip kopyalayabilirsiniz.';
         }
-
-        copied = true;
-        copyLabel.textContent = translations[currentLanguage].copiedLabel;
-        if (copyStatus) copyStatus.textContent = translations[currentLanguage].copiedLabel;
-
-        clearTimeout(copyTimer);
-        copyTimer = setTimeout(() => {
-          copied = false;
-          copyLabel.textContent = translations[currentLanguage].copyLabel;
-          if (copyStatus) copyStatus.textContent = "";
-        }, 2200);
       });
-    }
-
-    // Bölümlerin görünürlüğü
-    const revealElements = document.querySelectorAll("[data-reveal]");
-
-    if (!reduceMotion && "IntersectionObserver" in window) {
-      const revealObserver = new IntersectionObserver(entries => {
-        entries.forEach(entry => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add("is-visible");
-            revealObserver.unobserve(entry.target);
-          }
-        });
-      }, { threshold: .12, rootMargin: "0px 0px -40px 0px" });
-
-      revealElements.forEach(element => revealObserver.observe(element));
-    } else {
-      revealElements.forEach(element => element.classList.add("is-visible"));
-    }
-
-    // Magic Card benzeri imleç ışığı
-    document.querySelectorAll(".card").forEach(card => {
-      card.addEventListener("pointermove", event => {
-        const rect = card.getBoundingClientRect();
-        card.style.setProperty("--mx", (event.clientX - rect.left) + "px");
-        card.style.setProperty("--my", (event.clientY - rect.top) + "px");
-      });
-    });
-
-    // Terminal yazım efekti
-    const terminal = document.querySelector(".terminal");
-    const terminalBody = document.getElementById("terminal-body");
-
-    if (terminal && terminalBody && !reduceMotion) {
-      const noteElement = terminalBody.querySelector(".terminal__note");
-      const cursorElement = terminalBody.querySelector(".cursor");
-      const commands = [
-        "curl -fsSL https://raw.githubusercontent.com/kinderlinux/PWFE/main/install.sh | sudo bash"
-      ];
-
-      let typed = false;
-
-      const typeTerminal = () => {
-        if (typed) return;
-        typed = true;
-
-        terminalBody.innerHTML = "";
-        const commandSpans = commands.map(command => {
-          const line = document.createElement("div");
-          line.className = "tline";
-
-          const prompt = document.createElement("span");
-          prompt.className = "prompt";
-          prompt.textContent = "$";
-
-          const cmd = document.createElement("span");
-          cmd.className = "cmd";
-
-          line.append(prompt, cmd);
-          terminalBody.appendChild(line);
-          return cmd;
-        });
-
-        if (noteElement) {
-          noteElement.style.opacity = "0";
-          noteElement.style.transition = "opacity .4s ease";
-          terminalBody.appendChild(noteElement);
-        }
-        if (cursorElement) terminalBody.appendChild(cursorElement);
-
-        let lineIndex = 0;
-        let charIndex = 0;
-
-        const step = () => {
-          if (lineIndex >= commands.length) {
-            if (noteElement) noteElement.style.opacity = "1";
-            return;
-          }
-
-          const target = commandSpans[lineIndex];
-          target.textContent += commands[lineIndex][charIndex];
-          charIndex += 1;
-
-          if (charIndex >= commands[lineIndex].length) {
-            lineIndex += 1;
-            charIndex = 0;
-            setTimeout(step, 340);
-          } else {
-            setTimeout(step, 18 + Math.random() * 26);
-          }
-        };
-
-        setTimeout(step, 280);
-      };
-
-      if ("IntersectionObserver" in window) {
-        const terminalObserver = new IntersectionObserver(entries => {
-          if (entries.some(entry => entry.isIntersecting)) {
-            typeTerminal();
-            terminalObserver.disconnect();
-          }
-        }, { threshold: .35 });
-
-        terminalObserver.observe(terminal);
-      } else {
-        typeTerminal();
-      }
-    }
-
-    // Navigasyonda aktif bölüm
-    const navLinks = Array.from(document.querySelectorAll(".site-nav a"));
-    const sections = navLinks
-      .map(link => document.querySelector(link.getAttribute("href")))
-      .filter(Boolean);
-
-    if (sections.length && "IntersectionObserver" in window) {
-      const navObserver = new IntersectionObserver(entries => {
-        entries.forEach(entry => {
-          if (!entry.isIntersecting) return;
-          navLinks.forEach(link => {
-            const isActive = link.getAttribute("href") === "#" + entry.target.id;
-            link.style.color = isActive ? "var(--moss)" : "";
-            link.style.textDecoration = isActive ? "underline" : "";
-            link.style.textUnderlineOffset = "5px";
-          });
-        });
-      }, { rootMargin: "-35% 0px -55% 0px" });
-
-      sections.forEach(section => navObserver.observe(section));
-    }
+    })();
   </script>
 </body>
 </html>
