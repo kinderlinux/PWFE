@@ -162,9 +162,12 @@ type gitHubRelease struct {
 
 var releaseCache = struct {
 	sync.Mutex
-	release   gitHubRelease
-	fetchedAt time.Time
+	release         gitHubRelease
+	fetchedAt       time.Time
+	lastAutoCheckAt time.Time
 }{}
+
+const autoCheckCooldown = 1 * time.Hour
 
 func fetchLatestRelease(ctx context.Context) (gitHubRelease, error) {
 	releaseCache.Lock()
@@ -696,7 +699,51 @@ func handleUpdateCheck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	auto := r.URL.Query().Get("auto") == "1"
+	if auto {
+		releaseCache.Lock()
+		last := releaseCache.lastAutoCheckAt
+		cached := releaseCache.release
+		hasCache := !releaseCache.fetchedAt.IsZero()
+		releaseCache.Unlock()
+		if !last.IsZero() && time.Since(last) < autoCheckCooldown && hasCache {
+			current := currentVersion()
+			latest := current
+			notes := ""
+			htmlURL := ""
+			if cached.TagName != "" {
+				latest = releaseVersion(cached)
+				notes = truncateNotes(cached.Body)
+				htmlURL = cached.HTMLURL
+			}
+			available := compareSemVer(mustSemVer(latest), mustSemVer(current)) > 0
+			writeJSON(w, http.StatusOK, map[string]interface{}{
+				"current":   current,
+				"latest":    latest,
+				"available": available,
+				"notes":     notes,
+				"html_url":  htmlURL,
+				"auto":      true,
+				"skipped":   true,
+			})
+			return
+		}
+	}
+
 	rel, err := fetchLatestRelease(r.Context())
+	if err == nil {
+		if auto {
+			releaseCache.Lock()
+			releaseCache.lastAutoCheckAt = time.Now()
+			releaseCache.Unlock()
+		}
+	} else if errors.Is(err, errNoRelease) {
+		if auto {
+			releaseCache.Lock()
+			releaseCache.lastAutoCheckAt = time.Now()
+			releaseCache.Unlock()
+		}
+	}
 	if err != nil && !errors.Is(err, errNoRelease) {
 		writeJSONError(w, http.StatusBadGateway, "check_failed", err.Error())
 		return
@@ -715,6 +762,8 @@ func handleUpdateCheck(w http.ResponseWriter, r *http.Request) {
 		"available": available,
 		"notes":     truncateNotes(rel.Body),
 		"html_url":  rel.HTMLURL,
+		"auto":      auto,
+		"skipped":   false,
 	})
 }
 

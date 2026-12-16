@@ -331,21 +331,31 @@
             font-size: 14px;
         }
 
+        .update-status-text {
+            font-size: 14px;
+            color: #bdbdbd;
+            white-space: nowrap;
+        }
+        .update-status-text.ok { color: #7ddc8a; }
+        .update-status-text.warn { color: #ffd27a; font-weight: 600; }
+        .update-status-text.busy { color: #9ecbff; }
+
         /* Whats new modal */
         #whatsNewModal .modal-content {
             max-width: 560px;
             width: 92vw;
         }
+        .whats-new-history { display: flex; flex-direction: column; gap: 10px; max-height: 55vh; overflow-y: auto; }
+        .wn-entry { padding: 10px 12px; border: 1px solid #3a3a3a; border-radius: 6px; background: #1a1a1a; }
+        .wn-entry.wn-current { border-color: #4a8f5a; background: #1c2a1f; }
+        .wn-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+        .wn-ver { font-weight: 700; color: #f5f5f5; }
+        .wn-here { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: #2f6b3e; color: #eaffee; }
         .whats-new-list {
-            margin: 10px 0 0 18px;
+            margin: 0 0 0 18px;
             padding: 0;
             color: #e0e0e0;
             line-height: 1.7;
-        }
-        .whats-new-version {
-            font-size: 13px;
-            color: #9ecbff;
-            margin-bottom: 8px;
         }
     </style>
 </head>
@@ -353,16 +363,18 @@
 
     <header>
         <div class="header-left">
-            <button class="btn-primary" onclick="openUpdateModal()" data-i18n="updateBtn">⬆ Güncelle</button>
-            <span id="versionLabel" class="version-label"></span>
+            <h1 data-i18n="title">PWFE</h1>
+            <span id="updateStatusText" class="update-status-text" aria-live="polite"></span>
         </div>
         <div class="header-right">
+            <span id="versionLabel" class="version-badge"></span>
+            <button class="btn-action" id="updateMenuBtn" onclick="openUpdateModal()" data-i18n="updateBtn">Güncelle</button>
+            <button class="btn-action" onclick="openSettings()" data-i18n="settings">Ayarlar</button>
             <select id="langSelect" onchange="changeLanguage(this.value)">
                 <option value="tr">Türkçe</option>
                 <option value="en">English</option>
                 <option value="de">Deutsch</option>
             </select>
-            <button class="btn-primary" onclick="openSettings()" data-i18n="settings">Ayarlar</button>
         </div>
     </header>
 
@@ -430,8 +442,7 @@
                 <h3 data-i18n="whatsNewTitle">Bu sürümde neler yeni</h3>
                 <button class="close-btn" onclick="closeWhatsNew()">&times;</button>
             </div>
-            <p class="whats-new-version" id="whatsNewVersion"></p>
-            <ul class="whats-new-list" id="whatsNewList"></ul>
+            <div id="whatsNewHistory" class="whats-new-history"></div>
             <div style="margin-top:16px; display:flex; justify-content:flex-end;">
                 <button class="btn-primary" onclick="closeWhatsNew()" data-i18n="whatsNewClose">Kapat</button>
             </div>
@@ -469,9 +480,12 @@
     <script>
         const translations = {
             tr: {
-                whatsNewTitle: "Bu s\u00fcr\u00fcmde yenilikler",
-                whatsNewClose: "Kapat",
-                whatsNewItems: ["Payla\u015f\u0131lan klas\u00f6rler penceresi b\u00fcy\u00fct\u00fcld\u00fc ve daha rahat kullan\u0131l\u0131r hale geldi.", "Uygulama a\u00e7\u0131ld\u0131\u011f\u0131nda bu s\u00fcr\u00fcmdeki yenilikleri g\u00f6steren bildirim eklendi."],
+                whatsNewHere: "Buradas\u0131n\u0131z",
+                whatsNewHistory: [{"v":"1.0.0","items":["İlk sürüm: Yerel ağdaki klasörlerinizi tarayıcıdan paylaşabilirsiniz."]},{"v":"1.0.1","items":["Ayarlar penceresi daha kullanışlı hale getirildi.","Uygulama açıldığında yenilikleri gösteren pencere eklendi."]},{"v":"1.0.2","items":["Arayüz ve düğmeler büyütüldü.","Sürüm geçmişi artık tüm sürümleri gösteriyor ve bulunduğunuz sürümü işaretliyor.","Uygulama açıldığında güncelleme otomatik kontrol ediliyor."]}],
+                statusChecking: "G\u00fcncelleme kontrol ediliyor...",
+                statusUpToDate: "G\u00fcncelsiniz",
+                statusUpdateAvailable: "Yeni s\u00fcr\u00fcm var",
+                updateApplying: "G\u00fcncelleniyor... L\u00fctfen bekleyin.",
                 settings: "Ayarlar",
                 root: "Ana Dizin",
                 name: "Ad",
@@ -522,9 +536,14 @@
                 updateNotes: "Sürüm notları"
             },
             en: {
+                whatsNewHere: "You are here",
+                whatsNewHistory: [{"v":"1.0.0","items":["First release: share your local network folders from the browser."]},{"v":"1.0.1","items":["The settings window was made easier to use.","A window now shows what is new when the app opens."]},{"v":"1.0.2","items":["The interface and buttons were made larger.","Version history now shows all versions and marks your current one.","The app now checks for updates automatically when opened."]}],
+                statusChecking: "Checking for updates...",
+                statusUpToDate: "Up to date",
+                statusUpdateAvailable: "Update available",
+                updateApplying: "Updating... Please wait.",
                 whatsNewTitle: "What's new in this version",
                 whatsNewClose: "Close",
-                whatsNewItems: ["The shared folders window is larger and easier to use.", "A notice now shows what's new in this version when the app opens."],
                 settings: "Settings",
                 root: "Root",
                 name: "Name",
@@ -575,9 +594,16 @@
                 updateNotes: "Release notes"
             },
             de: {
+                whatsNewTitle: "Versionsverlauf",
+                whatsNewClose: "Schlie\u00dfen",
+                whatsNewHere: "Sie sind hier",
+                whatsNewHistory: [{"v":"1.0.0","items":["Erste Version: Teilen Sie Ordner im lokalen Netzwerk über den Browser."]},{"v":"1.0.1","items":["Das Einstellungsfenster ist jetzt komfortabler.","Beim Start zeigt ein Fenster die Neuerungen."]},{"v":"1.0.2","items":["Oberfläche und Schaltflächen wurden vergrößert.","Der Versionsverlauf zeigt jetzt alle Versionen und markiert die aktuelle.","Beim Öffnen prüft die App jetzt automatisch auf Updates."]}],
+                statusChecking: "Suche nach Updates...",
+                statusUpToDate: "Aktuell",
+                statusUpdateAvailable: "Update verf\u00fcgbar",
+                updateApplying: "Wird aktualisiert... Bitte warten.",
                 whatsNewTitle: "Neuigkeiten in dieser Version",
                 whatsNewClose: "Schlie\u00dfen",
-                whatsNewItems: ["Das Fenster f\u00fcr freigegebene Ordner ist jetzt gr\u00f6\u00dfer und angenehmer zu nutzen.", "Beim Start zeigt die App jetzt einen Hinweis auf die Neuerungen dieser Version."],
                 settings: "Einstellungen",
                 root: "Stamm",
                 name: "Name",
@@ -654,16 +680,7 @@
             filterAndRenderFiles();
             const whatsNewModal = document.getElementById('whatsNewModal');
             if (whatsNewModal && whatsNewModal.style.display === 'flex') {
-                const list = document.getElementById('whatsNewList');
-                const t = translations[lang] || translations.tr;
-                if (list && t.whatsNewItems) {
-                    list.innerHTML = '';
-                    t.whatsNewItems.forEach(text => {
-                        const li = document.createElement('li');
-                        li.textContent = text;
-                        list.appendChild(li);
-                    });
-                }
+                renderWhatsNewHistory(whatsNewModal.dataset.version || '');
             }
         }
 
@@ -984,6 +1001,36 @@
         }
 
         let whatsNewChecked = false;
+        let updateCheckDone = false;
+
+        function setUpdateStatus(text, cls) {
+            const el = document.getElementById('updateStatusText');
+            if (!el) return;
+            el.textContent = text || '';
+            el.className = 'update-status-text' + (cls ? ' ' + cls : '');
+        }
+
+        async function autoCheckForUpdate() {
+            if (updateCheckDone) return;
+            updateCheckDone = true;
+            const t = translations[currentLang] || translations.tr;
+            setUpdateStatus(t.statusChecking, 'busy');
+            try {
+                const res = await fetch('/api/update/check?auto=1', { cache: 'no-store' });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+                if (data.available) {
+                    setUpdateStatus(t.statusUpdateAvailable + (data.latest ? ' (v' + data.latest + ')' : ''), 'warn');
+                } else {
+                    setUpdateStatus(t.statusUpToDate, 'ok');
+                }
+                return data;
+            } catch (e) {
+                // Sessiz başarısızlık: durum metnini temizle
+                setUpdateStatus('', '');
+                return null;
+            }
+        }
 
         function closeWhatsNew() {
             const modal = document.getElementById('whatsNewModal');
@@ -1000,6 +1047,40 @@
             }
         }
 
+        function renderWhatsNewHistory(version) {
+            const t = translations[currentLang] || translations.tr;
+            const box = document.getElementById('whatsNewHistory');
+            if (!box) return;
+            box.innerHTML = '';
+            const history = (t && t.whatsNewHistory) || [];
+            history.forEach(entry => {
+                const wrap = document.createElement('div');
+                wrap.className = 'wn-entry' + (entry.v === version ? ' wn-current' : '');
+                const head = document.createElement('div');
+                head.className = 'wn-head';
+                const v = document.createElement('span');
+                v.className = 'wn-ver';
+                v.textContent = 'v' + entry.v;
+                head.appendChild(v);
+                if (entry.v === version) {
+                    const badge = document.createElement('span');
+                    badge.className = 'wn-here';
+                    badge.textContent = (t && t.whatsNewHere) || 'Buradasınız';
+                    head.appendChild(badge);
+                }
+                wrap.appendChild(head);
+                const ul = document.createElement('ul');
+                ul.className = 'whats-new-list';
+                (entry.items || []).forEach(text => {
+                    const li = document.createElement('li');
+                    li.textContent = text;
+                    ul.appendChild(li);
+                });
+                wrap.appendChild(ul);
+                box.appendChild(wrap);
+            });
+        }
+
         function showWhatsNewIfNeeded(version) {
             if (!version || whatsNewChecked) return;
             whatsNewChecked = true;
@@ -1007,24 +1088,22 @@
             try { seen = localStorage.getItem('pwfe_seen_version') || ''; } catch (e) {}
             if (seen === version) return;
 
-            const t = translations[currentLang] || translations.tr;
             const modal = document.getElementById('whatsNewModal');
-            const verEl = document.getElementById('whatsNewVersion');
-            const list = document.getElementById('whatsNewList');
-            if (!modal || !list) return;
+            if (!modal) return;
             modal.dataset.version = version;
-            verEl.textContent = 'v' + version;
-            list.innerHTML = '';
-            const items = (t && t.whatsNewItems) || [];
-            items.forEach(text => {
-                const li = document.createElement('li');
-                li.textContent = text;
-                list.appendChild(li);
-            });
+            renderWhatsNewHistory(version);
             modal.style.display = 'flex';
         }
 
         let updatePolling = false;
+        let updateInProgress = false;
+
+        function setUpdateModalClosable(closable) {
+            const modal = document.getElementById('updateModal');
+            if (!modal) return;
+            const closeBtn = modal.querySelector('.close-btn');
+            if (closeBtn) closeBtn.style.display = closable ? '' : 'none';
+        }
 
         async function loadVersion() {
             try {
@@ -1043,15 +1122,18 @@
 
         function openUpdateModal() {
             document.getElementById('updateModal').style.display = 'flex';
+            if (updateInProgress) return;
             document.getElementById('updateMessage').textContent = '';
             refreshUpdateInfo();
         }
 
         function closeUpdateModal() {
+            if (updateInProgress) return;
             document.getElementById('updateModal').style.display = 'none';
         }
 
         async function refreshUpdateInfo() {
+            if (updateInProgress) return;
             const t = translations[currentLang];
             const info = document.getElementById('updateInfo');
             const message = document.getElementById('updateMessage');
@@ -1102,8 +1184,11 @@
             const currentLabel = document.getElementById('versionLabel').textContent || '';
             const oldVersion = currentLabel.replace(/^v/, '').trim();
 
+            updateInProgress = true;
+            setUpdateModalClosable(false);
             applyBtn.disabled = true;
-            message.textContent = t.updateRunning;
+            applyBtn.style.display = 'none';
+            message.textContent = t.updateApplying;
 
             try {
                 const res = await fetch('/api/update/apply', { method: 'POST' });
@@ -1114,14 +1199,20 @@
                     return;
                 }
 
+                updateInProgress = false;
+                setUpdateModalClosable(true);
                 applyBtn.disabled = false;
+                applyBtn.style.display = 'inline-block';
                 if (res.status === 409 || data.code === 'no_update') {
                     message.textContent = t.updateUpToDate;
                 } else {
                     message.textContent = (data.error || t.updateError);
                 }
             } catch (e) {
+                updateInProgress = false;
+                setUpdateModalClosable(true);
                 applyBtn.disabled = false;
+                applyBtn.style.display = 'inline-block';
                 message.textContent = t.updateError + ' ' + (e.message || '');
             }
         }
@@ -1171,16 +1262,22 @@
 
                     if (status && status.stage === 'error') {
                         message.textContent = t.updateError + ' ' + (status.error || '');
+                        updateInProgress = false;
+                        setUpdateModalClosable(true);
+                        applyBtn.style.display = 'inline-block';
                         applyBtn.disabled = false;
                         return;
                     }
 
                     if (status && status.stage && status.stage !== 'idle') {
-                        message.textContent = t.updateRunning + ' (' + status.stage + ')';
+                        message.textContent = t.updateApplying;
                     }
                 }
 
                 message.textContent = t.updateTimeout;
+                updateInProgress = false;
+                setUpdateModalClosable(true);
+                applyBtn.style.display = 'inline-block';
                 applyBtn.disabled = false;
             } finally {
                 updatePolling = false;
@@ -1306,6 +1403,7 @@
         changeLanguage(currentLang);
         loadVersion();
         loadFiles('');
+        autoCheckForUpdate();
     </script>
 </body>
 </html>
