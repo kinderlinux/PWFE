@@ -78,39 +78,6 @@ if [[ -f "$CONFIG_DIR/config.json" ]]; then
   if [[ -n "${EXISTING_PORT:-}" ]]; then PORT="$EXISTING_PORT"; fi
 fi
 
-# Linger sorusu: sorulur, varsayılan hayır, otomatik yes yok.
-if [[ $DO_LINGER -eq 0 ]]; then
-  echo
-  info "Ek ayar (isteğe bağlı): loginctl enable-linger"
-  echo "  Ne yapar: Bu kullanıcı için systemd user servislerinin oturum açılmadan"
-  echo "            (bilgisayar açıldıktan sonra, giriş yapmasan bile) çalışmasına izin verir."
-  echo "  Ne yapmaz: Programı veya sistemi değiştirmez; sadece kullanıcı servisi oturum"
-  echo "             açılışı olmadan da başlayabilir."
-  echo "  Not: Bu ayar root/sudo ister. Varsayılan: hayır"
-  ans=""
-  if [[ -r /dev/tty ]]; then
-    printf "  loginctl enable-linger %s uygulansın mı? [e/H]: " "$TARGET_USER"
-    read -r ans </dev/tty || true
-  elif [[ -t 0 ]]; then
-    printf "  loginctl enable-linger %s uygulansın mı? [e/H]: " "$TARGET_USER"
-    read -r ans || true
-  else
-    info "Etkileşimli yanıt alınamadı; linger uygulanmadı (varsayılan: hayır)."
-    ans=""
-  fi
-  case "${ans:-}" in
-    e|E|y|Y|evet|EVET|yes|YES)
-      if [[ ${EUID:-$(id -u)} -eq 0 ]]; then
-        DO_LINGER=1
-      else
-        warn "Linger için root/sudo gerekir. Şimdi uygulanmadı."
-        warn "İstersen sonra çalıştır: sudo loginctl enable-linger $TARGET_USER"
-        DO_LINGER=0
-      fi
-      ;;
-    *) DO_LINGER=0 ;;
-  esac
-fi
 
 run_as_target() {
   if [[ "${EUID:-$(id -u)}" -eq 0 && "${USER:-root}" != "$TARGET_USER" ]]; then
@@ -166,6 +133,40 @@ openssl pkeyutl -verify -rawin \
   -sigfile "$TMP_DIR/pwfe-linux-amd64.sig.bin" \
   -inkey "$TMP_DIR/pwfe-release.pub.pem" -pubin >/dev/null 2>&1 || die "İmza doğrulaması BAŞARISIZ!"
 info "İmza doğrulandı."
+
+# Linger sorusu: sorulur, varsayılan hayır, otomatik yes yok.
+if [[ $DO_LINGER -eq 0 ]]; then
+  echo
+  info "Ek ayar (isteğe bağlı): loginctl enable-linger"
+  echo "  Ne yapar: Bu kullanıcı için systemd user servislerinin oturum açılmadan"
+  echo "            (bilgisayar açıldıktan sonra, giriş yapmasan bile) çalışmasına izin verir."
+  echo "  Ne yapmaz: Programı veya sistemi değiştirmez; sadece kullanıcı servisi oturum"
+  echo "             açılışı olmadan da başlayabilir."
+  echo "  Not: Bu ayar root/sudo ister. Varsayılan: hayır"
+  ans=""
+  if [[ -r /dev/tty ]]; then
+    printf "  loginctl enable-linger %s uygulansın mı? [e/H]: " "$TARGET_USER"
+    read -r ans </dev/tty || true
+  elif [[ -t 0 ]]; then
+    printf "  loginctl enable-linger %s uygulansın mı? [e/H]: " "$TARGET_USER"
+    read -r ans || true
+  else
+    info "Etkileşimli yanıt alınamadı; linger uygulanmadı (varsayılan: hayır)."
+    ans=""
+  fi
+  case "${ans:-}" in
+    e|E|y|Y|evet|EVET|yes|YES)
+      if [[ ${EUID:-$(id -u)} -eq 0 ]]; then
+        DO_LINGER=1
+      else
+        warn "Linger için root/sudo gerekir. Şimdi uygulanmadı."
+        warn "İstersen sonra çalıştır: sudo loginctl enable-linger $TARGET_USER"
+        DO_LINGER=0
+      fi
+      ;;
+    *) DO_LINGER=0 ;;
+  esac
+fi
 
 mkdir -p "$PREFIX/static" "$PREFIX/.update" "$CONFIG_DIR" "$UNIT_DIR"
 
